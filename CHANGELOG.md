@@ -6,6 +6,13 @@ multijoueurs y sont liés. Une version qui change `PHYS_VER` impose de **redépl
 
 *Les nombres des sections anciennes (portées en cases, vitesses de saut…) sont ceux du monde de leur époque ; le monde est passé de cases de 24 m à 32 m en 0.9.11.*
 
+## Bêta 0.31.4 — budget processeur du « chapitre d'une traite » mesuré sur le bon fil ; amorces officielles en production
+
+**`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucun code du jeu modifié.
+
+- **`test-chain`, « budget processeur »** : il mesurait l'horloge murale ; sur la CI, où `npm test` lance 167 fichiers en parallèle, il comptait aussi le temps des autres tests et a échoué une fois sur `main` (#115). Il mesure maintenant le temps processeur du fil principal (`process.threadCpuUsage`, celui qui rejoue la course comme dans la fonction serveur) : ~600 ms estimées au pire seul, ~920 ms avec 8 copies en parallèle, pour une limite de 2 000 ms.
+- **Production, 28 novembre 2026** : les 333 amorces officielles (`tools/seed-officiels.mjs`, physique 39) sont envoyées dans `official_runs` (voir le journal de `supabase/MIGRATIONS.md`).
+
 ## Bêta 0.31.3 — `main` de nouveau verte après la 0.31.2 : écran d'arrivée en paysage, traduction des blocs HTML, tutoriel du premier lancement, test « moteurs »
 
 **`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucune physique, aucun circuit, aucune clé, aucune base touchés ; `submit-score` non modifiée.

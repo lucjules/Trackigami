@@ -364,6 +364,14 @@ L'ancienne fonction `ice` ne demande rien à l'étape 15 : elle peut rester.
 | 5 | Essai de bout en bout (session invité jetable, vraie course rejouée, publication) : **a trouvé le défaut du profil (403)** | Corrigé (étape 15 relancée) ; second essai : 20 vérifications sur 21 ; la 21e (`ice` avec session) répond 501 « Aucun relais TURN configuré » : **attendu**, aucun relais n'est paramétré (le jeu garde son STUN) |
 | 6 | Retrait des lignes de test, par identifiant exact | Retour à 11 joueurs / 187 temps / 14 circuits, 0 session de test restante |
 
+**28 novembre 2026** (accès : clé du projet injectée par l'environnement de Claude Code, à la demande du propriétaire de « tout gérer ») :
+
+| # | Opération | Preuve |
+|---|---|---|
+| 1 | Amorces officielles : `node tools/seed-officiels.mjs --out amorces.json` (333 amorces, physique 39, empreinte `5e652811aa9e2903` ; non retenues : bronze d'« apesanteur », « montecharge », « plateaux », trop loin du seuil), puis `--send --dry` (333 revérifiées, rien envoyé), puis `--send` | `official_runs` : 333 lignes, toutes en `phys_ver` 39 (comptage par l'API REST) |
+
+**Pas fait, faute d'un jeton d'administration valide** (le jeton fourni pour `api.supabase.com` est refusé : « JWT could not be decoded ») : l'étape 24 (`player_card` absente) et le redéploiement de `submit-score` (empreinte en ligne `53a0c8d652005072`, dépôt différent, pas de `submit-chain`).
+
 **Pas encore fait** : l'étape 15b (voir l'ordre : après la mise en ligne du jeu 0.9.58) ; les circuits publiés avant l'étape 15 (14 sur 14) gardent un temps auteur **non vérifié** jusqu'à ce que leur auteur les republie.
 
 ## Audit 0.9.59 (11 novembre 2026) : lecture seule de la production, étape 16 proposée
