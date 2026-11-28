@@ -4,6 +4,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { CELL, LEVEL_H, ROAD_TOP } from './constants.js';
 import { PIECES, SURFACES } from './pieces.js';
 import { Track, lossBlocking } from './track.js';
+import { foldAllowed } from './fold.js';
 import { lossMessage, lossNote } from './lossMessage.js';
 import { DEFAULT_DECOR } from './themes.js';
 import { TrackView } from './trackMesh.js';
@@ -244,9 +245,11 @@ export class EditorSession {
   _render(dt) {
     if (this.needsRebuild) {
       this.view.focus = this.focusLevel ? this.level : null;
+      this.view.settle = foldAllowed(this.app.motionOff);      // pose animée (COMPLETE-021)
       this.view.rebuild();
       this.needsRebuild = false;
     }
+    if (this.view.folding) this.view.updateFold(dt);      // pose animée (COMPLETE-021)
     this._updateSelBox();
     this.inspector.update();
     this.view.updateMoving(performance.now() / 1000);   // obstacles et pièces mobiles animés

@@ -217,6 +217,7 @@ export const settingsMethods = {
     $('opt-motion').value = s.reduceMotion || 'auto';
     $('opt-steercurve').value = s.steerCurve || 1; $('opt-steercurve-v').textContent = steerCurveText(s.steerCurve || 1);
     for (const k of AID_IDS) $('opt-aid-' + k).checked = !!(s.aids && s.aids[k]);
+    this._renderTilt();
     this._renderUiCustom();
   },
 

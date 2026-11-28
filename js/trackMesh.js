@@ -10,6 +10,7 @@ import { LIGHT_DECOS } from './decoData.js';
 import { isObstacle } from './obstacles.js';
 import { isSolid } from './solids.js';
 import { createObstacleMesh } from './obstacleMesh.js';
+import { foldDelays, foldPhase, foldAngle, foldScale, settleScale, FOLD_DURATION, SETTLE_TOTAL, SETTLE_MAX_CHUNKS } from './fold.js';
 import { buildTileInto } from './trackGeometry.js';
 import { renderOptions } from './renderOptions.js';
 
@@ -102,6 +103,8 @@ const chunkKey = (cx, cz) => cx * 8192 + cz;
 const tileSig = (t, flags) => flags + JSON.stringify(tileToRow(t));
 const decoSig = (d) => `${d.k}|${d.x}|${d.y}|${d.z}|${d.ry || 0}|${d.rx || 0}|${d.rz || 0}|${d.s || 1}|${d.c || 0}|${d.cc || ''}|${d.u || ''}`;
 
+const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _s = new THREE.Matrix4();      // (pliage : matrices de travail, jamais allouées en cours d'animation)
+
 export class TrackView {
   constructor(track, materials, { showAllDecos = false } = {}) {
     this.track = track;
@@ -117,12 +120,16 @@ export class TrackView {
     this.glassGroups = [];
     this.lamps = [];
     this.pool = null;
+    this.settle = false;                // éditeur : une pose fait « s'asseoir » les tronçons reconstruits (COMPLETE-021, js/fold.js) ; réglé par l'éditeur selon les animations réduites
+    this._fold = null;
     this.rebuild();
+    this._built = true;                 // (la première construction ne s'anime jamais)
   }
 
   // Remet le maillage à jour. Les objets dynamiques (pièces mobiles, dalles de verre, obstacles, plaques, lampes) sont recréés ; le maillage
   // statique ne l'est que pour les tronçons dont la signature a changé.
   rebuild() {
+    this._foldEnd();                    // (une animation en cours porte sur des maillages qu'on va peut-être remplacer)
     this._disposeDynamic();
     const track = this.track, focus = this.focus;
     // Vue par niveau (éditeur) : les pièces des autres niveaux sont dessinées estompées.
@@ -237,8 +244,80 @@ export class TrackView {
       const b = buckets.get(key);
       if (!b || b.sig !== ch.sig) { this._disposeChunk(ch); this.chunks.delete(key); }
     }
-    for (const [key, b] of buckets) if (!this.chunks.has(key)) this.chunks.set(key, this._buildChunk(b));
+    const fresh = [];
+    for (const [key, b] of buckets) if (!this.chunks.has(key)) { this.chunks.set(key, this._buildChunk(b)); fresh.push(key); }
     this.builtVersion = track.version;
+    if (this.settle && this._built && fresh.length && fresh.length <= SETTLE_MAX_CHUNKS) this._foldStart(fresh, null);
+  }
+
+  // ---- Pliage (COMPLETE-021, js/fold.js) : VISUEL SEULEMENT. Les tronçons statiques ont une matrice identité (matrixAutoUpdate coupé) : l'animation pose une matrice le temps de
+  // l'animation, puis la remet à l'identité ; les géométries ne sont jamais touchées. ----
+  // Fait « se déplier » le circuit depuis `origin` ({ x, z } : le départ) : chaque tronçon se couche en grandissant depuis son bord le plus proche, l'un après l'autre. Les objets
+  // dynamiques (obstacles, pièces mobiles, plaques) apparaissent à la fin. Sans effet sur la course (la voiture et la physique ne le voient pas).
+  foldIn(origin) { this._foldStart(null, origin); }
+
+  _foldStart(keys, origin) {
+    this._foldEnd();
+    const span = CELL * CHUNK, list = [];
+    for (const [key, ch] of this.chunks) if (!keys || keys.includes(key)) list.push([key, ch]);
+    const items = [];
+    const centers = list.map(([, ch]) => ({ x: (ch.cx + 0.5) * span, z: (ch.cz + 0.5) * span }));
+    const delays = origin ? foldDelays(centers, origin) : list.map(() => 0);
+    list.forEach(([, ch], i) => {
+      for (const mesh of ch.meshes) {
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        const bb = mesh.geometry.boundingBox;
+        const c = centers[i];
+        // Pivot : le bord du tronçon le plus proche du départ (le tronçon s'étend à l'opposé) ; pose dans l'éditeur : le centre de sa base.
+        const dir = origin ? (c.z >= origin.z ? 1 : -1) : 0;
+        items.push({ mesh, delay: delays[i], px: c.x, py: bb.min.y, pz: origin ? c.z - dir * span / 2 : c.z, dir });
+      }
+    });
+    if (!items.length) return;
+    this._fold = { t: 0, kind: origin ? 'fold' : 'settle', items, hidden: [] };
+    if (origin) {
+      for (const o of [...this.obstacles, ...this.plaques, ...this.movers.map((m) => m.grp)]) { if (o.visible) { o.visible = false; this._fold.hidden.push(o); } }
+    }
+    this.updateFold(0);
+  }
+
+  // Avance l'animation de dt secondes ; vrai tant qu'elle dure. À appeler à chaque image par le propriétaire de la vue.
+  updateFold(dt) {
+    const F = this._fold;
+    if (!F) return false;
+    F.t += dt;
+    const dur = F.kind === 'fold' ? FOLD_DURATION : SETTLE_TOTAL;
+    let allDone = true;
+    for (const it of F.items) {
+      const ph = foldPhase(F.t, it.delay, dur), m = it.mesh;
+      if (ph.done) { m.visible = true; m.matrix.identity(); m.matrixWorldNeedsUpdate = true; continue; }
+      allDone = false;
+      m.visible = ph.started || F.kind === 'settle';
+      if (!m.visible) continue;
+      const x = Math.min(1, Math.max(0, (F.t - it.delay) / dur));
+      _m.makeTranslation(it.px, it.py, it.pz);
+      if (F.kind === 'fold') { _r.makeRotationX(-it.dir * foldAngle(ph.e)); _m.multiply(_r); const s = foldScale(ph.e); _s.makeScale(s, s, s); }
+      else _s.makeScale(1, settleScale(x), 1);
+      _m.multiply(_s); _r.makeTranslation(-it.px, -it.py, -it.pz); _m.multiply(_r);
+      m.matrix.copy(_m); m.matrixWorldNeedsUpdate = true;
+    }
+    if (allDone) this._foldEnd();
+    return !allDone;
+  }
+
+  get folding() { return !!this._fold; }
+
+  // Fin (ou abandon) : tout est remis tel quel (matrices identité, tout visible).
+  _foldEnd() {
+    const F = this._fold;
+    if (!F) return;
+    this._fold = null;
+    for (const it of F.items) { it.mesh.visible = true; it.mesh.matrix.identity(); it.mesh.matrixWorldNeedsUpdate = true; }
+    if (F.hidden.length) {
+      for (const o of F.hidden) o.visible = true;
+      this._applyGroupVis();                  // (un groupe que la logique cache le reste ; une dalle brisée aussi)
+      if (this._broken) this.setBroken(this._broken);
+    }
   }
 
   // Groupe visible ou non (éditeur : calque masqué ; course : logique du circuit). Gardé d'une reconstruction à l'autre.
@@ -276,7 +355,7 @@ export class TrackView {
       this.group.add(m);
       this.chunkMeshes.add(m);
     }
-    return { sig: b.sig, meshes };
+    return { sig: b.sig, meshes, cx: b.cx, cz: b.cz };
   }
 
   _disposeChunk(ch) {

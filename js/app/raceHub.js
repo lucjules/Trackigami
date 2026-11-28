@@ -101,6 +101,10 @@ export const raceHubMethods = {
       const b = document.createElement('button');
       b.className = 'btn small hub-follow'; b.type = 'button'; b.textContent = '➕ Suivre';
       $('hub-sub').append(' ', b);
+      const card = document.createElement('button');
+      card.className = 'btn small hub-card'; card.type = 'button'; card.textContent = '👤 Fiche';
+      card.onclick = () => { this.audio.click(); this.openPlayerCard(d.authorId); };
+      $('hub-sub').append(' ', card);
       online.myFollows().then((set) => { if (set.has(d.authorId)) { b.textContent = '✓ Suivi'; b.classList.add('on'); } }).catch(() => { b.remove(); });
       b.onclick = async () => {
         this.audio.click();
@@ -118,6 +122,14 @@ export const raceHubMethods = {
       $('hub-sub').append(' ', pb);
       const bar = this._hubPlaylistBar(d);
       if (bar) $('hub-sub').append(' ', bar);
+    }
+    // Copie d'un circuit officiel dans l'éditeur (COMPLETE-019) : les circuits de la carrière sont les meilleurs exemples de level design.
+    if (d.source === 'builtin' && !d.variant && d.track) {
+      const cb = document.createElement('button');
+      cb.className = 'btn small'; cb.type = 'button'; cb.textContent = '✎ Copier dans l’éditeur'; cb.dataset.hub = 'copy';
+      cb.title = 'Ouvre une copie modifiable dans l’éditeur (Mes circuits) ; le circuit officiel ne change pas.';
+      cb.onclick = () => { if (h.map) { h.map.dispose(); h.map = null; } this.copyOfficialToEditor(d.track); };
+      $('hub-sub').append(' ', cb);
     }
     this._renderHubFav();
     this._renderHubNew();

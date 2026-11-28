@@ -754,10 +754,20 @@ body.touch kbd { display: none; }
 @keyframes speedfx-spin { to { transform: rotate(1.2deg); } }
 @media (prefers-reduced-motion: reduce) { #speedfx { animation: none; } }
 /* Transitions des écrans et des fenêtres (E22), coupées quand les animations sont réduites (a11y.js : réglage ou prefers-reduced-motion). */
-@keyframes screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes panel-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
-.screen:not(.hidden) { animation: screen-in 0.18s ease-out; }
-#modal:not(.hidden) .modal-panel { animation: panel-in 0.16s ease-out; }
+/* Signature « pliage » (COMPLETE-021) : un écran s'ouvre en FACETTES, comme une feuille qui se déplie du haut vers le bas (bord bas en zigzag qui descend). Huit points à chaque étape :
+   les formes s'interpolent. Visuel seulement ; coupé par la règle « animations réduites » plus bas (durée quasi nulle : l'écran apparaît d'un coup). */
+@keyframes screen-fold {
+  from { opacity: 0.35; clip-path: polygon(0 0, 34% 0, 67% 0, 100% 0, 100% 3%, 67% 9%, 34% 2%, 0 7%); }
+  55%  { opacity: 1; clip-path: polygon(0 0, 34% 0, 67% 0, 100% 0, 100% 62%, 67% 84%, 34% 55%, 0 74%); }
+  to   { opacity: 1; clip-path: polygon(0 0, 34% 0, 67% 0, 100% 0, 100% 100%, 67% 100%, 34% 100%, 0 100%); }
+}
+@keyframes panel-fold {
+  from { opacity: 0.4; clip-path: polygon(0 0, 50% 0, 100% 0, 100% 6%, 50% 12%, 0 4%); }
+  60%  { opacity: 1; clip-path: polygon(0 0, 50% 0, 100% 0, 100% 70%, 50% 92%, 0 78%); }
+  to   { opacity: 1; clip-path: polygon(0 0, 50% 0, 100% 0, 100% 100%, 50% 100%, 0 100%); }
+}
+.screen:not(.hidden) { animation: screen-fold 0.3s ease-out; }
+#modal:not(.hidden) .modal-panel { animation: panel-fold 0.24s ease-out; }
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
 
 #fps { position: fixed; left: calc(10px + env(safe-area-inset-left)); bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 60; font: 600 12px/1 ui-monospace, monospace; color: #b8ffcf; background: rgba(10, 8, 24, 0.6); padding: 4px 6px; border-radius: 6px; pointer-events: none; }
@@ -1129,6 +1139,14 @@ body.reduce-motion .end-credits .roll { animation: none; padding-top: 12px; }
 .ch-badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(95, 242, 255, .18); color: #5ff2ff; }
 .ch-badge.perfect { background: rgba(255, 210, 62, .2); color: #ffd23e; }
 .ch-badge.crystal { background: rgba(185, 166, 255, .25); color: #d9ccff; }
+/* Épreuve « chapitre d'une traite » (COMPLETE-014) : bouton du chapitre, liste des manches, temps cumulé */
+.chapter-head .chain-btn { margin-left: auto; }
+.chain-legs { margin: 6px 0 10px; padding-left: 22px; }
+.chain-legs li { display: flex; justify-content: space-between; gap: 12px; }
+.chain-legs li em { font-style: normal; font-variant-numeric: tabular-nums; }
+.chain-total { font-size: 18px; font-variant-numeric: tabular-nums; }
+.chain-total .ok { color: #5ff2a0; }
+.chain-total .ko { color: #ff8a8a; }
 
 /* =====================================================================================================================================
    0.9.13 · Lot 2 : refonte des menus (jeu d'écrans : accueil, circuits, mes circuits, communauté).
@@ -1606,6 +1624,11 @@ body.hud-editing > section, body.hud-editing #touch { display: none !important; 
 .th-sectors { overflow-x: auto; }
 @media (max-width: 720px), (max-height: 520px) { .theater { bottom: calc(58px + env(safe-area-inset-bottom)); padding: 6px 8px; } .theater-panel { max-height: 45vh; } .theater-panel .th-map { height: 150px; } }
 .theater-on .replay-bar .rh, .theater-on #hud-hint { display: none; }
+/* Mode photo (COMPLETE-020) : toute l'interface de course et du Theater disparaît ; reste une petite barre pour prendre la photo ou revenir (hors de l'image : elle n'est pas dans le canvas). */
+.photo-on #hud, .photo-on #theater, .photo-on #theater-panel, .photo-on #replay-bar, .photo-on #touch { display: none !important; }
+.photo-bar { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 8px 12px; border-radius: 12px; background: rgba(14, 10, 28, .72); max-width: calc(100vw - 24px); }
+.photo-bar .rh { font-size: 12px; color: var(--muted, #a99fd0); }
+.photo-bar.hidden { display: none; }
 .fin-xp { margin: 6px auto; max-width: 420px; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; font-size: 14px; }
 .fin-xp .xp-gain { font-weight: 700; color: #7dffb0; } .fin-xp .xp-lv { text-align: right; }
 .fin-xp .xp-bar, .fin-xp .xp-why { grid-column: 1 / -1; } .fin-xp .xp-why { color: var(--muted); }
@@ -1999,3 +2022,20 @@ body.ov-open .minimap { opacity: 0.4; }
 @media (prefers-reduced-motion: reduce) { .career-end .ce-credits li { animation: none; opacity: 1; } }
 body.reduce-motion .career-end .ce-credits li { animation: none; opacity: 1; }
 .career-end-btn { margin-top: 8px; }
+
+/* Fiche publique d'un joueur (COMPLETE-023, js/app/playerCard.js) */
+.lb-card { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; }
+.lb-card:focus-visible { outline: 2px solid #7fe9ff; outline-offset: 2px; border-radius: 4px; }
+.pcard h4 { margin: 12px 0 4px; }
+.pcard-name { margin: 0 0 2px; }
+.pcard-medals { list-style: none; margin: 0; padding: 0; display: flex; gap: 14px; flex-wrap: wrap; }
+.pcard-medals li { display: inline-flex; align-items: center; gap: 6px; font-size: 1.1em; }
+.pcard-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pcard-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.05); }
+ol.pcard-list li { grid-template-columns: 3em minmax(0, 1fr) auto; }
+.pcard-track { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Direction par inclinaison (COMPLETE-024, js/app/tilt.js) : barre du volant actuel, de -1 (gauche) à +1 (droite) */
+.tilt-live { position: relative; height: 10px; margin: 6px 0; border-radius: 6px; background: rgba(255,255,255,0.12); }
+.tilt-live::before { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: rgba(255,255,255,0.5); }
+.tilt-live i { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: #7fe9ff; border-radius: 6px; }

@@ -29,6 +29,8 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | `careerEnd.js` | Fin de carrière (COMPLETE-013) : la définition de « carrière complète », le bilan exact et la règle « l'écran de fin s'affiche une fois ». |
 | `carModel.js` | Modèles 3D de la voiture et de la moto (low-poly, originaux), construits par code. |
 | `categoriesFaisables.js` | Catégories de record que le pilote automatique FINIT, par circuit officiel (GAME-006) : données GÉNÉRÉES par tools/categories-faisables.mjs (npm run categories), à ne pas modifier à la main. |
+| `chain.js` | Épreuve « chapitre d'une traite » (COMPLETE-014, docs/CHAPITRE-D-UNE-TRAITE.md) : les 6 circuits d'un chapitre de la carrière à la suite, au temps cumulé, avec un classement dédié. Module pur (ni rendu ni navigateur), dans la FERMETURE de la vérification serveur (verify.js : verifyChain) : le jeu et le serveur calculent la même clé et retrouvent les mêmes circuits. |
+| `chainRun.js` | Un enchaînement « chapitre d'une traite » en cours (COMPLETE-014, docs/CHAPITRE-D-UNE-TRAITE.md), côté jeu. Module pur (testé sous Node : tools/test-chain.mjs). |
 | `cloudsave.js` | Sauvegarde cloud : quelles données partent dans le cloud, et comment fusionner deux versions. |
 | `config.js` | Réglages propres à un DÉPLOIEMENT du jeu : le serveur en ligne (classements, communauté, comptes, salons) et le relais réseau du multijoueur. |
 | `connect.js` | Raccords entre pièces (phase 1 de l'après-audit 0.9.59) : extrémités d'une pièce, repère de la route à chaque bout, et recherche de la pièce qui se raccorde à une extrémité donnée. Module PUR (aucun rendu, aucun DOM, aucune physique) : il sert au vérificateur (continuity.js), à l'outil « prolonger » de l'éditeur et à la matrice de compatibilité (tools/matrice-pieces.mjs). |
@@ -46,6 +48,7 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | `decoPack.js` | Constructeurs du pack de décorations 0.9.3 (voir decoPackData.js pour la liste). Coordonnées locales, base à y = 0, 1 unité = 1 m. |
 | `decoPackData.js` | Pack de décorations 0.9.3 (≈ 200 objets) : données seules (identifiant, nom, icône), sans dépendance au rendu. |
 | `decoPrimitives.js` | Primitives de géométrie low-poly des décorations (coordonnées locales, base à y = 0, 1 unité = 1 m) : cylindre, cône, sphère, octaèdre, membre, étoile… Elles écrivent des triangles dans un GeoBuilder (geo.js). decos.js et decoPack.js s'en servent ; aucune ne dépend du rendu Three.js. |
+| `decorSeries.js` | Séries de décor du garage (COMPLETE-018 : un débouché aux pièces ◆ une fois le garage entier acquis). Données pures (aucun import) : une série par décor de la carrière (themes.js), 100 % VISUELLE comme tout le catalogue (tools/test-cosmetics-physics.mjs le prouve : la physique n'importe aucun module de personnalisation, et chaque élément construit donne la même course). Chaque série apporte quatre éléments payants, de quatre catégories différentes, qui ne demandent aucun modèle 3D neuf : led     une couleur de LED            trail   une couleur de traînée |
 | `decos.js` | Décorations à placement libre : panneaux, formes, murs et toits, nature, plaque image. |
 | `difficulty.js` | Indice de difficulté d'un circuit, estimé d'après sa GÉOMÉTRIE seulement (aucune simulation) : on le calcule pour chaque carte de la communauté et à la publication, instantanément, sur n'importe quel circuit (un circuit d'éditeur n'a pas de ligne centrale pour le pilote automatique). Mêmes ingrédients que tools/difficulte.mjs (qui, lui, mesure la course du pilote) : virages serrés, très grands virages, murs, loopings, dénivelé, obstacles, pièces mobiles, revêtements piégeux, longueur. Les seuils des étoiles sont calés sur les circuits intégrés (tools/test-difficulte.mjs). |
 | `dmath.js` | Mathématiques déterministes pour tout ce qui décide du résultat d'une course (physique, géométrie des pièces, pilote automatique, défi du jour). |
@@ -61,6 +64,7 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | `favorites.js` | Circuits favoris (Race Hub) : une référence par circuit, rangée dans le profil (donc dans la sauvegarde cloud du compte). Module pur, testé sous Node. |
 | `feedback.js` | Avis d'un testeur (phase 4 de la 1.0) : les questions, les valeurs permises et l'avis envoyé au serveur (supabase/etape19-avis.sql, submit_feedback). |
 | `feel.js` | Ressenti de course (0.9.20) : de petits retours visuels, sonores et tactiles qui ponctuent la conduite, calculés d'après l'état de la voiture. Tout est VISUEL / SONORE / TACTILE : rien ici ne touche à la physique, aux temps ni aux replays (la voiture roule exactement pareil avec ou sans). Fonctions pures, sans rendu : race.js les appelle et applique le résultat (caméra, HUD, audio, manette). |
+| `fold.js` | Signature visuelle « pliage » (COMPLETE-021) : le calendrier et les formes des animations qui « déplient » le circuit. Module PUR (aucun rendu, aucun import) : testé sous Node ; trackMesh.js l'applique aux tronçons du maillage (TrackView.foldIn / settle), les écrans l'ont en CSS (css/style.css : screen-fold). VISUEL SEULEMENT : aucune physique, aucun chrono, aucune commande n'y touche ; coupé quand les animations sont réduites (a11y.js, App.motionOff). |
 | `garage.js` | Garage : personnalisation purement visuelle du véhicule (forme, couleurs, LED, dessins, ornements, ailerons, roues). Aucune option ne change les performances. |
 | `geo.js` | Petit constructeur de géométrie low-poly (triangles non indexés + couleurs par sommet => rendu "facetté" en un seul appel de dessin). |
 | `ghostFormat.js` | Format des fantômes enregistrés : une pose (x, y, z + quaternion) tous les GHOST_EVERY pas de course, plus la liste des changements de véhicule. |
@@ -89,14 +93,17 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | `mutations.js` | Défi du jour 2 (Trackigami Evolution, E13) : la MUTATION du jour et les SÉRIES de jours. |
 | `obstacleMesh.js` | Modèles 3D animés des obstacles (voir obstacles.js pour la physique). |
 | `obstacles.js` | Obstacles (0.9) : objets posés librement comme les décorations, mais qui comptent pour la physique. Leur mouvement ne dépend que du chrono de la course (pas fixe), donc il est identique en course, en replay, après un retour au checkpoint et dans la vérification en ligne. Ce module n'a aucune dépendance au rendu. |
+| `officialCopy.js` | Copie d'un circuit officiel dans l'éditeur (COMPLETE-019). Module pur (ni rendu ni navigateur), dans la FERMETURE de la vérification serveur (verify.js) : le jeu et le serveur appliquent la même règle de publication. |
 | `online.js` | Fonctions en ligne (Supabase) : pilote anonyme, circuits de la communauté. |
 | `orient.js` | Orientations d'une route et chemins de transitions (phase 3). Module PUR : géométrie des extrémités et table des pièces de transition, rien d'autre. |
 | `pace.js` | Rythme du pilote automatique d'un fantôme (COMPLETE-009 : le fantôme de la prochaine médaille). |
 | `particles.js` | Particules low-poly (petits tétraèdres instanciés) : poussière, étincelles, éclats. |
+| `photo.js` | Mode photo du Replay Theater (COMPLETE-020) : enregistrer une image de la scène 3D vue par la caméra libre, interface masquée. Module sans dépendance au jeu (il prend un canvas) ; la mise en scène (pause, caméra libre, interface masquée) est dans theater/session.js. VISUEL SEULEMENT : il lit l'image du canvas, n'écrit rien dans la course. |
 | `physics.js` | Physique de la voiture : pas fixe, déterministe, sans moteur externe. |
 | `pieceFacts.js` | GÉNÉRÉ par `node tools/matrice-pieces.mjs --update` (docs/MATRICE-PIECES.md) : ne pas modifier à la main. |
 | `pieces.js` | Définition des pièces de circuit, des revêtements et de leur géométrie "analytique" (utilisée à la fois par la physique et par les maillages). |
 | `placement.js` | Validateur de placement de l'éditeur (phase 8 : TECH-003, TECH-052, TECH-053 ; transversal TRANS-01). UNE fonction dit si une pièce peut être posée (ou une pièce existante modifiée) et ce que la pose retire : toutes les écritures de pièces de l'éditeur passent par elle (pose et aperçu, collage, inspecteur, gizmo, Maj + glisser, duplication, options et mouvement — par la garde du circuit, Track.placementGuard —, changement de type, pot de peinture, Prolonger et ses raccords automatiques). |
+| `playerCard.js` | Fiche publique d'un joueur (COMPLETE-023) : le client de la fonction player_card (supabase/etape24-fiche-joueur.sql) et la remise en forme de sa réponse. |
 | `playerText.js` | Texte de joueur, côté traduction (RISK-002) : le traducteur DOM anglais (i18n/dom.js) réécrit tout ce que le jeu écrit en français, y compris, sans cela, le nom d'un circuit, un pseudo ou un commentaire. Les gabarits `innerHTML` marquent leurs contenus de joueurs avec OFF (dom.js) ; ce module sert aux textes écrits en `textContent` dont la source peut être OFFICIELLE (circuits de la carrière, défi du jour : à traduire) ou d'un joueur (à laisser tel quel). |
 | `prefabs.js` | Prefabs de l'éditeur (0.9.18) : des morceaux de circuit réutilisables (chicane, looping + sortie, saut…), qu'on colle comme le presse-papiers ; on peut aussi enregistrer SA sélection, la nommer et la partager par un code « SHP1: ». Un prefab est un presse-papiers (editorTools.copyRect) : { w, h, tiles, decos } en coordonnées relatives. Module sans rendu ni stockage : la bibliothèque locale est dans storage.js. |
 | `profile.js` | Profil du joueur : pièces, objets débloqués, équipement, code de sauvegarde. |
@@ -124,6 +131,7 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | `telemetry.js` | Statistiques de jeu ANONYMES (avec l'accord du joueur) : temps de fin, abandons, essais par circuit (intégré, défi du jour, de joueur). |
 | `themes.js` | Les 12 décors (thèmes visuels) du jeu : identité, nom et ordre de la carrière. Module de données pur (aucun rendu). |
 | `tileInfo.js` | Aides « pures » (sans DOM ni 3D) de l'éditeur et de l'inspecteur, faciles à tester. |
+| `tilt.js` | Direction par inclinaison du téléphone (COMPLETE-024) : le capteur d'orientation (DeviceOrientation) donne un volant analogique, comme une manette ou le pouce. |
 | `track.js` | Modèle de circuit : liste de pièces posées sur une grille, index spatial, requêtes de surface pour la physique, sérialisation en code partageable. |
 | `trackDescriptor.js` | Descripteur de circuit : UNE description d'un circuit quelle que soit sa source (carrière, défi du jour, mes circuits, communauté), pour le Race Hub et tout écran qui présente un circuit avant de le lancer. Module pur (sans DOM ni rendu : testé sous Node). |
 | `trackGeometry.js` | Géométrie du circuit : la forme 3D de chaque pièce (route, bordures, tunnel, revêtements, portiques, piliers) construite dans un GeoBuilder. |
@@ -161,6 +169,7 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | --- | --- |
 | `academy.js` | Académie : menu des six leçons et des exercices évalués (E12), introduction, bilan à l'arrivée. Les données et les règles sont dans academy.js (leçons) et skills.js (compétences, exercices) ; la mesure d'un exercice, dans analysis/drill.js. |
 | `careerEnd.js` | Fin de carrière (COMPLETE-013) : l'écran de conclusion (épreuve finale, bilan exact, générique). Les règles et le calcul du bilan sont dans careerEnd.js (pur, testé) ; ici on rassemble les circuits, les records et le profil LOCAUX (aucun appel réseau) et on affiche. Ces méthodes s'ajoutent au prototype de App (voir main.js). |
+| `chain.js` | Épreuve « chapitre d'une traite » (COMPLETE-014, docs/CHAPITRE-D-UNE-TRAITE.md) : lancement depuis la carrière, entracte entre les manches, recommencer (action « recommencer », T par défaut : tout l'enchaînement, à la manche 1), arrivée (record local, envoi au classement dédié, rejoué par le serveur) et classement. |
 | `community.js` | Communauté : partage, classements en ligne, publication, import de circuits et de fantômes, aide. |
 | `competition.js` | Compétition asynchrone (Trackigami Evolution, E17) : duels classés entre amis (Elo) et tournois privés. Tout se joue sur des circuits de la carrière, sous des catégories de record « …~v1.duel-N » et « …~v1.tour-N » (variants.js) : la course est rejouée par le serveur comme toute autre, et les résultats, le classement Elo et la clôture sont calculés en base (supabase/etape12-competition.sql). Ces méthodes s'ajoutent au prototype de App. |
 | `editorFlow.js` | Passages entre le menu et l'éditeur : ouverture, aide, retour, essai d'un circuit. |
@@ -173,6 +182,7 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | `moderation.js` | Écran de modération (COMPLETE-004) : la file des contenus signalés, la fiche d'un contenu, masquer / rétablir, suspendre / réactiver un compte, le journal. |
 | `modes.js` | Modes de jeu, règles de partie et paquets (lot 13) : l'interface. Les règles et validations sont dans rules.js et mods.js. Ces méthodes s'ajoutent au prototype de App. |
 | `multi.js` | Multijoueur : salons (privés par code, ou publics), circuit commun, lobby, départ en course à plusieurs, classement du salon, championnat (manches). |
+| `playerCard.js` | Fiche publique d'un joueur (COMPLETE-023) : la fenêtre « 👤 Fiche du joueur » (titre, médailles, records notables, circuits publiés, abonnés). Les données et leurs bornes : js/playerCard.js (client de supabase/etape24-fiche-joueur.sql). Ces méthodes s'ajoutent au prototype de App (voir main.js) : `this` est l'instance. |
 | `profile.js` | Profil : compte, sauvegardes, import et export de sauvegarde. |
 | `raceHub.js` | Race Hub : la fiche d'un circuit, avant de courir. Chaque sélection de circuit y mène (carrière, défi du jour, mes circuits, communauté, favoris) ; « Jouer » lance la course avec les options du descripteur (trackDescriptor.js), sans rien recalculer. |
 | `rewards.js` | Récompenses côté application : rassembler les compteurs (médailles, leçons, défis du jour…), donner ce qui est mérité, afficher le titre choisi dans le profil. |
@@ -180,6 +190,7 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | `settings.js` | Réglages : qualité graphique et banc d'essai, commandes (clavier, manette), options, accessibilité. |
 | `shared.js` | Éléments partagés par les familles de méthodes de App (voir main.js). |
 | `theater.js` | Replay Theater : point d'entrée de l'application (« Revoir la course » à l'arrivée, « Regarder mon record » de la fiche du circuit). |
+| `tilt.js` | Direction par inclinaison du téléphone (COMPLETE-024) : l'écoute du capteur et les réglages (Options › Commandes). Les calculs : js/tilt.js (pur). Désactivée par défaut. |
 | `uicustom.js` | Personnalisation de l'interface (lot 11) : thème, couleurs, police, compteur de vitesse, éditeur de HUD (glisser-déposer) et éditeur de caméras. |
 | `update.js` | Bandeau « nouvelle version » (0.13.1, js/updateCheck.js) : visible dans les menus et l'éditeur, caché pendant une course (body.in-race, css) : il réapparaît à l'arrivée. « Recharger » relance le jeu sur la nouvelle version ; « Plus tard » le retire pour cette session. |
 | `wiring.js` | Branchement de l'interface : clics, actions du menu, de l'éditeur, tactile, manette, clins d'œil cachés. |
@@ -214,6 +225,7 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | `boot.js` | Démarrage de l'internationalisation : choix de la langue, chargement du dictionnaire, traducteur DOM, sélecteurs de langue. |
 | `dom.js` | Traducteur DOM : traduit à la volée ce que le jeu écrit dans la page (voir i18n.js pour le principe). |
 | `en.js` | Dictionnaire anglais : l'assemblage des dictionnaires par domaine (js/i18n/en/*.js). Chargé à la demande (voir i18n/boot.js). |
+| `es.js` | Dictionnaire espagnol (COMPLETE-022) : l'assemblage des dictionnaires par domaine (js/i18n/es/*.js), mêmes domaines et mêmes clés que le dictionnaire anglais (js/i18n/en.js). Chargé à la demande (voir i18n/boot.js). Traduction produite sans locuteur natif : À FAIRE RELIRE (docs/I18N.md). Les clés sont le FRANÇAIS, comme pour l'anglais. |
 
 ## `js/i18n/en/`
 
@@ -230,6 +242,22 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | `race.js` | Dictionnaire anglais — la course : messages au centre de l'écran, objectifs, carrière, arrivée, replay, caméras, décors, erreurs de circuit. |
 | `shell.js` | Dictionnaire anglais — l'enveloppe du jeu : accueil, menus, profil, options, commandes, fenêtres communes. |
 | `tracks.js` | Dictionnaire anglais — les descriptions des circuits intégrés (infobulles des cartes de la carrière). |
+
+## `js/i18n/es/`
+
+| Fichier | Rôle |
+| --- | --- |
+| `custom.js` | Dictionnaire « es » — domaine « custom » (COMPLETE-022) : mêmes clés que js/i18n/en/custom.js ; à FAIRE RELIRE par un locuteur natif. |
+| `data.js` | Dictionnaire « es » — domaine « data » (COMPLETE-022) : mêmes clés que js/i18n/en/data.js ; à FAIRE RELIRE par un locuteur natif. |
+| `editor.js` | Dictionnaire « es » — domaine « editor » (COMPLETE-022) : mêmes clés que js/i18n/en/editor.js ; à FAIRE RELIRE par un locuteur natif. |
+| `hub.js` | Dictionnaire « es » — domaine « hub » (COMPLETE-022) : mêmes clés que js/i18n/en/hub.js ; à FAIRE RELIRE par un locuteur natif. |
+| `legal.js` | Dictionnaire « es » — domaine « legal » (COMPLETE-022) : mêmes clés que js/i18n/en/legal.js ; à FAIRE RELIRE par un locuteur natif. |
+| `mechanics.js` | Dictionnaire « es » — domaine « mechanics » (COMPLETE-022) : mêmes clés que js/i18n/en/mechanics.js ; à FAIRE RELIRE par un locuteur natif. |
+| `online.js` | Dictionnaire « es » — domaine « online » (COMPLETE-022) : mêmes clés que js/i18n/en/online.js ; à FAIRE RELIRE par un locuteur natif. |
+| `pieces.js` | Dictionnaire « es » — domaine « pieces » (COMPLETE-022) : mêmes clés que js/i18n/en/pieces.js ; à FAIRE RELIRE par un locuteur natif. |
+| `race.js` | Dictionnaire « es » — domaine « race » (COMPLETE-022) : mêmes clés que js/i18n/en/race.js ; à FAIRE RELIRE par un locuteur natif. |
+| `shell.js` | Dictionnaire « es » — domaine « shell » (COMPLETE-022) : mêmes clés que js/i18n/en/shell.js ; à FAIRE RELIRE par un locuteur natif. |
+| `tracks.js` | Dictionnaire « es » — domaine « tracks » (COMPLETE-022) : mêmes clés que js/i18n/en/tracks.js ; à FAIRE RELIRE par un locuteur natif. |
 
 ## `js/inspector/`
 

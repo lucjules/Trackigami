@@ -113,7 +113,7 @@ export function renderWorldBoard(el, desc, ctx) {
     const realRow = ({ r, rank }) => {
       const name = (r.players && r.players.name) || '—', ttl = r.players && titleLabel(r.players.title);
       const on = ctx.rivalOn ? ctx.rivalOn(rank) : false;
-      return `<li class="${r.player === online.uid ? 'me' : ''}${rank <= 3 ? ' r' + rank : ''}"><b>${rank}</b><span class="lb-name"${OFF}>${esc(name)}${ttl ? ` <small class="ttl">${esc(ttl)}</small>` : ''}</span>
+      return `<li class="${r.player === online.uid ? 'me' : ''}${rank <= 3 ? ' r' + rank : ''}"><b>${rank}</b><span class="lb-name"${OFF}>${app && r.player ? `<button type="button" class="lb-card" data-pid="${esc(r.player)}" >${esc(name)}</button>` : esc(name)}${ttl ? ` <small class="ttl">${esc(ttl)}</small>` : ''}</span>
         ${vehCell(finishVehicle(r.ghost_veh, !!r.has_ghost))}<em>${formatTime(r.time)}</em><small class="lb-date">${day(r.updated_at)}</small>
         ${r.has_ghost && ctx.onRival ? `<button class="btn rival-btn${on ? ' on' : ''}" data-rank="${rank}" aria-pressed="${on}" title="Affronter le fantôme de ${esc(name)}">👻</button>` : '<span class="lb-noghost"></span>'}</li>`;
     };
@@ -138,6 +138,7 @@ export function renderWorldBoard(el, desc, ctx) {
       try { await ctx.onRival(row, rank, b); } catch (e) { err.textContent = e.message || 'Fantôme indisponible.'; }
       b.disabled = false;
     };
+    for (const b of el.querySelectorAll('.lb-card[data-pid]')) b.onclick = () => { if (app && app.openPlayerCard) { if (app.audio) app.audio.click(); app.openPlayerCard(b.dataset.pid); } };
     for (const b of el.querySelectorAll('.rival-btn[data-rank]')) b.onclick = () => pick(b, lb.top[+b.dataset.rank - 1], +b.dataset.rank);
     for (const b of el.querySelectorAll('.rival-btn[data-off]')) b.onclick = () => { const o = shown.find((x) => x.source + ':' + x.level === b.dataset.off); pick(b, o, rivalKey(o)); };
     // Rival juste devant : mon temps en ligne, sinon mon record local de cette physique ; sans temps, l'amorce la plus lente pour commencer.
@@ -160,7 +161,11 @@ export function renderWorldBoard(el, desc, ctx) {
       send.disabled = true; send.textContent = 'Vérification…';
       try {
         if (profile().title) online.setTitle(profile().title).catch(() => { /* sans l'étape 8 : le titre reste local */ });
-        await online.submitScore({ trackKey: key, code: key.startsWith('u-') ? (desc.official || desc).track.encode() : '', inputs: rec.inputs, time: rec.time, physVer: PHYS_VER }, app ? app.settings.playerName : '');
+        if (desc.chain) {      // enchaînement « chapitre d'une traite » (COMPLETE-014) : les 6 manches du record, rejouées par le serveur (action submit-chain)
+          const sub = app && app.chainSubmissionOf(key);
+          if (!sub) throw new Error('Ce record n’a plus ses commandes : refais l’enchaînement.');
+          await online.submitChain(sub, app.settings.playerName);
+        } else await online.submitScore({ trackKey: key, code: key.startsWith('u-') ? (desc.official || desc).track.encode() : '', inputs: rec.inputs, time: rec.time, physVer: PHYS_VER }, app ? app.settings.playerName : '');
         renderWorldBoard(el, desc, ctx);
         if (ctx.onChange) ctx.onChange();
       } catch (e) { send.textContent = e.message; }

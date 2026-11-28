@@ -7,7 +7,7 @@ import { LANGS, LANG_NAMES, detectLang, setLang, register, getLang, SOURCE_LANG 
 import { installDomTranslator } from './dom.js';
 
 // Un dictionnaire par langue, chargé à la demande : le français (langue source) n'en charge aucun.
-const DICTIONARIES = { en: () => import('./en.js') };
+const DICTIONARIES = { en: () => import('./en.js'), es: () => import('./es.js') };
 const loaded = new Set();
 let translator = null;
 

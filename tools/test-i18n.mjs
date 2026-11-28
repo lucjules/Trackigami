@@ -155,7 +155,7 @@ reset('en'); I.register(en);
 test('index.html : tout texte et toute infobulle statiques sont traduits', () => {
   const src = readFileSync(join(root, 'index.html'), 'utf8');
   const body = src.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' ')).replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, (m) => m.replace(/[^\n]/g, ' '));
-  const NOT_TEXT = new Set([GAME_NAME, 'Français', 'English']);
+  const NOT_TEXT = new Set([GAME_NAME, 'Français', 'English', 'Español']);
   const missing = htmlCandidates(body, 'html', (h) => covered(I.norm(h)))
     .filter((c) => candidate(c.text, c.kind) && !NOT_TEXT.has(I.norm(c.text)) && !covered(I.norm(c.text)))
     .map((c) => `ligne ${body.slice(0, c.at).split('\n').length} : ${I.norm(c.text)}`);

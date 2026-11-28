@@ -162,6 +162,7 @@ export class Input {
   constructor() {
     this.keys = new Set();
     this.pressed = new Set(); // touches enfoncées depuis la dernière lecture
+    this.tilt = null;           // direction par inclinaison (TiltSteer, js/tilt.js) : branchée par l'application, désactivée par défaut
     this.touch = { left: false, right: false, gas: false, brake: false, drift: false, analog: null };
     this.gamepadPrev = {};
     this.bindings = defaultKeys();
@@ -403,6 +404,7 @@ export class Input {
     if (this.held('left') || t.left) steer -= 1;
     if (this.held('right') || t.right) steer += 1;
     if (t.analog != null) steer = t.analog;
+    else if (steer === 0 && this.tilt) steer = this.tilt.value();      // inclinaison du téléphone (tilt.js) : seulement sans touche ni pouce ; une manette l'emporte plus bas
     let throttle = this.held('accelerate') || t.gas;
     let brake = this.held('brake') || t.brake;
     const p = this.gamepad();

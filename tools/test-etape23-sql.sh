@@ -156,7 +156,7 @@ DEF="select md5(string_agg(pg_get_functiondef(p.oid), '|' order by p.oid::regpro
 DEF1="$($P -d $DB -At -c "$DEF")"
 $P -d $DB -f supabase/etape23-amorces.sql >/dev/null
 DEF2="$($P -d $DB -At -c "$DEF")"
-$P -d $DB -At -F'|' -f supabase/verify-prod.sql > "$TMP/vp.txt"
+$P -d $DB -At -F'|' -f supabase/verify-prod.sql | grep -vE '^étape 24' > "$TMP/vp.txt"
 
 # D : une copie de la base, identique (étape 23 comprise) mais SANS amorces, pour comparer une clôture de saison et un règlement de duel avec et sans.
 $P -d postgres -c "create database $DB2 template $DB"

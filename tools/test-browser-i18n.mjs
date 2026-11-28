@@ -311,7 +311,7 @@ try {
     const { ctx, page } = await device('fr-FR');
     await enter(page);
     await page.evaluate(() => window.copytrack.showScreen('audio'));
-    assert.deepEqual((await page.locator('#opt-lang option').allInnerTexts()), ['Français', 'English']);
+    assert.deepEqual((await page.locator('#opt-lang option').allInnerTexts()), ['Français', 'English', 'Español']);
     assert.match(await text(page, '[data-ptab="audio"]'), /Audio/);
     const menuFr = await page.evaluate(() => { window.copytrack.showScreen('menu'); return document.getElementById('menu').textContent; });
     await page.evaluate(() => window.copytrack.showScreen('audio'));

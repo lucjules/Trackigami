@@ -180,7 +180,10 @@ export class GarageSession {
         if (!mine.length) continue;
         const hh = document.createElement('div');
         hh.className = 'ghead';
-        hh.textContent = `${th.icon} ${th.label}`;
+        // (le libellé dans son propre élément : le traducteur DOM ne traduit pas « 🎄 Noël » d'un bloc, il traduit « Noël » ; avant, ces titres restaient en français dans les autres langues)
+        const lab = document.createElement('span');
+        lab.textContent = th.label;
+        hh.append(`${th.icon} `, lab);
         list.appendChild(hh);
         for (const pr of mine) list.appendChild(presetCard(pr));
       }

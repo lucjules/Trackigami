@@ -142,9 +142,9 @@ checks as (
   union all
   select 91, 'étape 17 : fonctions appelables SANS session (anon) hors de la liste attendue (lectures publiques, inscription, statistiques)', 'aucune',
          coalesce((select string_agg(p.proname, ', ' order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype and has_function_privilege('anon', p.oid, 'execute')
-                   and p.proname not in ('current_season', 'elo', 'follower_count', 'get_ghost', 'health_report', 'log_errors', 'log_runs', 'modes_list', 'my_season', 'playlists_list', 'random_track', 'recommended_tracks', 'rival_ahead', 'season_bounds', 'season_clock', 'season_points', 'season_standings', 'sector_board', 'submit_feedback', 'track_comments_list', 'track_stats', 'trending_tracks', 'username_available')), 'aucune'),
+                   and p.proname not in ('current_season', 'elo', 'follower_count', 'get_ghost', 'health_report', 'log_errors', 'log_runs', 'modes_list', 'my_season', 'playlists_list', 'random_track', 'player_card', 'recommended_tracks', 'rival_ahead', 'season_bounds', 'season_clock', 'season_points', 'season_standings', 'sector_board', 'submit_feedback', 'track_comments_list', 'track_stats', 'trending_tracks', 'username_available')), 'aucune'),
          case when exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype and has_function_privilege('anon', p.oid, 'execute')
-                   and p.proname not in ('current_season', 'elo', 'follower_count', 'get_ghost', 'health_report', 'log_errors', 'log_runs', 'modes_list', 'my_season', 'playlists_list', 'random_track', 'recommended_tracks', 'rival_ahead', 'season_bounds', 'season_clock', 'season_points', 'season_standings', 'sector_board', 'submit_feedback', 'track_comments_list', 'track_stats', 'trending_tracks', 'username_available')) then 'ÉCART' else 'ok' end
+                   and p.proname not in ('current_season', 'elo', 'follower_count', 'get_ghost', 'health_report', 'log_errors', 'log_runs', 'modes_list', 'my_season', 'playlists_list', 'random_track', 'player_card', 'recommended_tracks', 'rival_ahead', 'season_bounds', 'season_clock', 'season_points', 'season_standings', 'sector_board', 'submit_feedback', 'track_comments_list', 'track_stats', 'trending_tracks', 'username_available')) then 'ÉCART' else 'ok' end
   union all
   -- ---- 4 ter. étape 18 (maintenance avant la 1.0) ------------------------------------------------------------------------------------------------------
   select 100, 'étape 18 : search_path fixé sur cloud_saves_touch, season_clock, season_bounds, current_season, elo', '5 sur 5',
@@ -404,6 +404,19 @@ checks as (
          case when to_regclass('public.official_runs') is null then 'table absente'
               else coalesce((xpath('/row/c/text()', query_to_xml('select string_agg(phys_ver || '' : '' || n || '' temps sur '' || k || '' circuits'', '' · '' order by phys_ver) as c from (select phys_ver, count(*) n, count(distinct track_key) k from public.official_runs group by phys_ver) x', false, true, '')))[1]::text, 'aucune amorce') end,
          'info'
+  union all
+  -- ---- 4 decies. étape 24 (fiche publique d'un joueur : COMPLETE-023) -------------------------------------------------------------------------------------------
+  select 164, 'étape 24 : player_card appelable sans session (lecture publique, aucun joueur anonyme créé) ; security definer, search_path fixé ; jamais exécutable par public', 'conforme',
+         case when to_regprocedure('public.player_card(uuid,integer)') is null then 'fonction absente'
+              when not has_function_privilege('anon', 'public.player_card(uuid,integer)', 'execute') or not has_function_privilege('authenticated', 'public.player_card(uuid,integer)', 'execute') then 'non appelable'
+              when exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.player_card(uuid,integer)') and (not p.prosecdef or array_to_string(p.proconfig, ',') not like '%search_path%')) then 'security definer / search_path'
+              when exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where p.oid = to_regprocedure('public.player_card(uuid,integer)') and a.grantee = 0) then 'ouverte à public'
+              else 'conforme' end,
+         case when to_regprocedure('public.player_card(uuid,integer)') is null then 'MANQUE'
+              when not has_function_privilege('anon', 'public.player_card(uuid,integer)', 'execute') or not has_function_privilege('authenticated', 'public.player_card(uuid,integer)', 'execute')
+                or exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.player_card(uuid,integer)') and (not p.prosecdef or array_to_string(p.proconfig, ',') not like '%search_path%'))
+                or exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where p.oid = to_regprocedure('public.player_card(uuid,integer)') and a.grantee = 0) then 'ÉCART'
+              else 'ok' end
   union all
   -- ---- 5. renseignements ---------------------------------------------------------------------------------------------------------------------
   select 70, 'circuits publiés dont le temps auteur n''est PAS vérifié (publiés avant l''étape 15)', 'info',

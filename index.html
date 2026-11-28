@@ -55,6 +55,8 @@
   <link rel="modulepreload" href="js/app/academy.js">
   <link rel="modulepreload" href="js/app/competition.js">
   <link rel="modulepreload" href="js/app/inbox.js">
+  <link rel="modulepreload" href="js/app/playerCard.js">
+  <link rel="modulepreload" href="js/app/tilt.js">
   <link rel="modulepreload" href="js/app/lab.js">
   <link rel="modulepreload" href="js/app/rewards.js">
   <link rel="modulepreload" href="js/app/careerEnd.js">
@@ -73,6 +75,7 @@
   <link rel="modulepreload" href="js/app/legal.js">
   <link rel="modulepreload" href="js/app/feedback.js">
   <link rel="modulepreload" href="js/app/update.js">
+  <link rel="modulepreload" href="js/app/chain.js">
   <link rel="modulepreload" href="js/geo.js">
   <link rel="modulepreload" href="js/constants.js">
   <link rel="modulepreload" href="js/pieces.js">
@@ -88,11 +91,13 @@
   <link rel="modulepreload" href="js/obstacles.js">
   <link rel="modulepreload" href="js/solids.js">
   <link rel="modulepreload" href="js/obstacleMesh.js">
+  <link rel="modulepreload" href="js/fold.js">
   <link rel="modulepreload" href="js/trackGeometry.js">
   <link rel="modulepreload" href="js/carModel.js">
   <link rel="modulepreload" href="js/rewards.js">
   <link rel="modulepreload" href="js/garage/studio.js">
   <link rel="modulepreload" href="js/custom.js">
+  <link rel="modulepreload" href="js/decorSeries.js">
   <link rel="modulepreload" href="js/cloudsave.js">
   <link rel="modulepreload" href="js/wallet.js">
   <link rel="modulepreload" href="js/music.js">
@@ -160,6 +165,8 @@
   <link rel="modulepreload" href="js/progression.js">
   <link rel="modulepreload" href="js/online/officials.js">
   <link rel="modulepreload" href="js/inbox.js">
+  <link rel="modulepreload" href="js/playerCard.js">
+  <link rel="modulepreload" href="js/tilt.js">
   <link rel="modulepreload" href="js/analysis/lab.js">
   <link rel="modulepreload" href="js/mutations.js">
   <link rel="modulepreload" href="js/careerEnd.js">
@@ -169,6 +176,7 @@
   <link rel="modulepreload" href="js/authorProof.js">
   <link rel="modulepreload" href="js/ui/leaderboardPanel.js">
   <link rel="modulepreload" href="js/online/community.js">
+  <link rel="modulepreload" href="js/officialCopy.js">
   <link rel="modulepreload" href="js/online/moderation.js">
   <link rel="modulepreload" href="js/app/shared.js">
   <link rel="modulepreload" href="js/a11y.js">
@@ -185,6 +193,8 @@
   <link rel="modulepreload" href="js/dataExport.js">
   <link rel="modulepreload" href="js/feedback.js">
   <link rel="modulepreload" href="js/updateCheck.js">
+  <link rel="modulepreload" href="js/chainRun.js">
+  <link rel="modulepreload" href="js/chain.js">
   <link rel="modulepreload" href="js/decoPack.js">
   <link rel="modulepreload" href="js/decoPrimitives.js">
   <link rel="modulepreload" href="js/customDecoBuild.js">
@@ -202,6 +212,7 @@
   <link rel="modulepreload" href="js/analysis/sectors.js">
   <link rel="modulepreload" href="js/analysis/live.js">
   <link rel="modulepreload" href="js/ui/traceChart.js">
+  <link rel="modulepreload" href="js/photo.js">
   <link rel="modulepreload" href="js/theater/panel.js">
   <link rel="modulepreload" href="js/rulesCore.js">
   <link rel="modulepreload" href="js/net/signaling.js">
@@ -238,6 +249,7 @@
       <div class="wl-lang" role="group" aria-label="Langue">
         <button type="button" data-lang="fr" aria-pressed="true" lang="fr">Français</button>
         <button type="button" data-lang="en" aria-pressed="false" lang="en">English</button>
+        <button type="button" data-lang="es" aria-pressed="false" lang="es">Español</button>
       </div>
       <div class="logo">TRACK<span>IGAMI</span></div>
       <h2 id="wl-title">Qui joue ?</h2>
@@ -535,6 +547,15 @@
       </label>
       <label><span>Vibrations (manette / téléphone)</span><input type="checkbox" id="opt-haptics"></label>
       <label title="Manette et pouce : une réponse progressive rend les petits coups de volant plus fins (le clavier ne change pas)"><span>Réponse du volant <output id="opt-steercurve-v"></output></span><input type="range" id="opt-steercurve" min="1" max="2" step="0.25"></label>
+      <h3 class="opt-h">Inclinaison du téléphone</h3>
+      <label title="Le volant suit l'inclinaison du téléphone, comme un volant. Désactivé par défaut ; le navigateur peut demander l'autorisation d'utiliser le capteur."><span>Direction par inclinaison</span><input type="checkbox" id="opt-tilt"></label>
+      <button type="button" class="btn small" id="opt-tilt-cal">Calibrer (téléphone tenu comme pour jouer)</button>
+      <label><span>Zone morte <output id="opt-tilt-dz-v"></output></span><input type="range" id="opt-tilt-dz" min="0" max="15" step="1"></label>
+      <label><span>Inclinaison pour tourner à fond <output id="opt-tilt-range-v"></output></span><input type="range" id="opt-tilt-range" min="10" max="60" step="5"></label>
+      <label><span>Inverser le sens</span><input type="checkbox" id="opt-tilt-inv"></label>
+      <div class="tilt-live" id="opt-tilt-live" role="img" aria-label="Volant actuel"><i></i></div>
+      <p class="meta" id="opt-tilt-msg" role="status"></p>
+      <p class="meta">Sans inclinaison, les boutons ◀ ▶, le glisser du pouce, le clavier et la manette restent disponibles.</p>
       </div>
       <!-- Titre, onglets et consigne dans un panneau (0.9.59) : posés à même la scène 3D, ils étaient illisibles dès qu'une route claire ou la voiture passait derrière. -->
       <div class="panel bind-head prof-sub">
@@ -651,6 +672,7 @@
   </div>
   <div id="theater" class="theater hidden" aria-label="Replay Theater"></div>
   <div id="theater-panel" class="theater-panel hidden" aria-label="Analyse des courses"></div>
+  <div id="photo-bar" class="photo-bar hidden" role="toolbar" aria-label="Mode photo"><button class="btn primary" id="photo-shoot" type="button" title="Enregistrer l’image (Entrée ou P)">📷 Prendre la photo</button><button class="btn" id="photo-back" type="button" title="Revenir au replay (Échap)">↩ Retour</button><span class="rh">Glisse pour cadrer · molette : zoom · Entrée : photo · Échap : retour</span></div>
   <div id="replay-bar" class="replay-bar hidden"><b>REPLAY</b><span class="rs">▶ ×1</span><button class="btn small" id="replay-export" data-action="export-video" title="Enregistrer ce replay en vidéo (WebM, sans son)">🎬 Vidéo</button><span class="rh">Espace : pause · ← → : vitesse · C : caméra · Entrée : recommencer · Échap : quitter</span></div>
 
   <!-- Éditeur -->
