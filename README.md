@@ -3,7 +3,7 @@
 Jeu de course contre-la-montre **low-poly** dans le navigateur, avec éditeur de circuits.
 C'est un jeu original : décors, véhicules, pièces, musique et circuits ont été conçus pour ce projet.
 
-Version actuelle : **bêta 0.30.0** · [historique des versions](CHANGELOG.md) · [architecture](docs/ARCHITECTURE.md) · [index des modules](docs/MODULES.md)
+Version actuelle : **bêta 0.31.0** · [historique des versions](CHANGELOG.md) · [architecture](docs/ARCHITECTURE.md) · [index des modules](docs/MODULES.md)
 
 ## Jouer
 
@@ -116,7 +116,7 @@ Le jeu s'**installe comme une application** (bouton d'installation du navigateur
 - **Langues** : **français, anglais et espagnol** (~4 100 textes traduits par langue : menus, carrière et ses circuits, éditeur, communauté, multijoueur, Académie… ; l'espagnol, ajouté en 0.29.0, est **à faire relire par un locuteur natif** ; les pages légales restent en français et en anglais : [docs/I18N.md](docs/I18N.md)). La langue suit le navigateur au premier lancement d'un nouvel appareil (un appareil qui a déjà des données reste en français), se change d'un clic sur l'écran d'accueil ou dans Profil › Options › Langue, et se mémorise par appareil. Un texte sans traduction reste en français : jamais d'écran cassé. Pour ajouter une langue : [docs/I18N.md](docs/I18N.md).
 - **Personnalisation** : **atelier de voiture** (24 pièces libres, peinture et motifs, dessin 16 × 16, effets, code `SHC1:`), **thèmes d'interface** et **HUD déplaçable**, **caméras à toi**, **ambiance avancée** des circuits (météo, soleil, heure qui défile), **pièces décoratives perso**, **déclencheurs** sur les cases, **règles de partie** en multijoueur, **modes de jeu** à toi (codes `SHM1:`) et **paquets** (`SHX1:`) qui regroupent le tout. Rien de tout cela ne change les performances d'une voiture.
 - **Options** : volume des effets et de la musique, qualité graphique (Auto, Ultra, Haute, Moyenne, Basse, Potato), compteur d'images, champ de vision, effet de vitesse, tremblements de caméra, **couleurs adaptées au daltonisme**, taille de l'interface, fantômes.
-- **Tutoriel** au premier lancement. Commandes personnalisables (clavier, manette), mobile (boutons ou glisser du pouce), vibrations.
+- **Tutoriel** au premier lancement. Commandes personnalisables (clavier, manette), mobile (boutons, glisser du pouce ou **direction par inclinaison du téléphone**, désactivée par défaut, avec calibrage et zone morte), vibrations.
 - **Easter eggs** : à toi de les trouver.
 
 ## En ligne (Supabase)

@@ -6,6 +6,17 @@ multijoueurs y sont liés. Une version qui change `PHYS_VER` impose de **redépl
 
 *Les nombres des sections anciennes (portées en cases, vitesses de saut…) sont ceux du monde de leur époque ; le monde est passé de cases de 24 m à 32 m en 0.9.11.*
 
+## Bêta 0.31.0 — direction par inclinaison du téléphone (COMPLETE-024)
+
+**`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucune physique, aucun circuit, aucune clé touchés ; `submit-score` non modifiée ; aucune base touchée (`npm run test:sql` non lancé : rien à tester).
+
+- **Fonction** — Options › Commandes › « Inclinaison du téléphone » : le volant suit l'inclinaison de l'appareil (DeviceOrientation), comme une manette analogique. **Désactivée par défaut** ; rien n'est écouté tant qu'elle ne l'est pas. **L'autorisation du capteur** (Safari iOS) est demandée **sur le clic de la case** (ou au premier appui de la session si elle était déjà activée : iOS la redemande à chaque lancement) ; refusée ou absente, la case se décoche et un message le dit ; un ordinateur qui annonce le capteur sans rien envoyer reçoit le message « aucune mesure reçue ».
+- **Réglages** — calibrage (bouton « Calibrer » : la position tenue est le « tout droit » ; sinon le premier angle reçu, ou le premier après un changement d'orientation de l'écran), **zone morte** (0 à 15°, 4° par défaut), **inclinaison pour tourner à fond** (10 à 60°, 30° par défaut), **inverser le sens**, barre du volant actuel pour s'essayer. L'axe suit l'écran (portrait, paysage dans les deux sens). **Alternative accessible** : boutons ◀ ▶, glisser du pouce, clavier et manette restent disponibles (une touche, le pouce ou la manette l'emportent sur l'inclinaison).
+- **Rejeu identique** — la valeur n'est qu'un volant de plus (`Input.drive`) : elle passe par la « réponse du volant » puis par `quantSteer` (au centième) et `InputRecorder`, **inchangés**. Prouvé : une course entière pilotée à l'inclinaison (consigne d'un pilote automatique convertie en angle de téléphone, bruitée, filtrée) est acceptée et rejouée à l'identique (même temps) par `verifyRun`.
+- **Fichiers** — `js/tilt.js` (calcul pur), `js/app/tilt.js` (écoute, autorisation, réglages), `js/input.js` (branchement), `js/storage.js` (réglages par défaut), `index.html` (réglages), textes anglais et espagnol, confidentialité (français et anglais : mesures lues sur l'appareil, ni enregistrées ni envoyées).
+- **Tests** — `tools/test-inclinaison.mjs`, `tools/test-browser-inclinaison.mjs`.
+- **Limites — essai manuel obligatoire** : le **sens** (gauche / droite) selon l'orientation de l'écran et le **ressenti** (zone morte, plage, lissage) ne se prouvent pas sans téléphone ; les signes suivent la spécification DeviceOrientation (beta, gamma) et « Inverser le sens » corrige un écart. Pas de rappel automatique du calibrage au départ d'une course (bouton dans les Options). Une course à l'inclinaison reste une course ordinaire : aucun avantage, mêmes classements.
+
 ## Bêta 0.30.0 — la fiche publique d'un joueur (COMPLETE-023)
 
 **`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucune physique, aucun circuit, aucune clé touchés ; `submit-score` non modifiée (aucun redéploiement) ; **une étape SQL nouvelle, la 24 (`supabase/etape24-fiche-joueur.sql`), À LANCER À LA MAIN** (rien n'a été exécuté sur la production) : elle ne crée qu'une fonction de lecture. Sans elle, le jeu marche comme avant et l'écran dit que le serveur n'est pas à jour.
