@@ -6,6 +6,16 @@ multijoueurs y sont liés. Une version qui change `PHYS_VER` impose de **redépl
 
 *Les nombres des sections anciennes (portées en cases, vitesses de saut…) sont ceux du monde de leur époque ; le monde est passé de cases de 24 m à 32 m en 0.9.11.*
 
+## Bêta 0.31.3 — `main` de nouveau verte après la 0.31.2 : écran d'arrivée en paysage, tutoriel du premier lancement, test « moteurs »
+
+**`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucune physique, aucun circuit, aucune clé, aucune base touchés ; `submit-score` non modifiée.
+
+Après la fusion de la 0.31.2 (#114), le workflow `déploiement` échouait sur deux tâches, `browser` et `moteurs` :
+
+- **Écran d'arrivée sur téléphone en paysage (régression de REC-005, 0.31.2)** : le bloc collant des deux rangées de boutons (`.fin-actions`) n'occupait qu'UNE ligne de la grille ; quand ses boutons passent sur quatre lignes (667 × 375), cette ligne grandissait de 170 px, la colonne de gauche (temps, pièces, expérience) s'étirait avec un grand vide et la fenêtre défilait (20 px en CI) : le test de la 0.13.1 « toute la fenêtre tient sans défiler » échouait. Le bloc s'étend maintenant sur trois lignes de la grille (`grid-row: span 3`) et reste collé en bas : aucun défilement à 844 × 390 ni à 667 × 375, les boutons toujours dans l'écran.
+- **Tutoriel du premier lancement** (`js/main.js`) : programmé 700 ms après l'accueil, il s'ouvrait sans revérifier l'état ; une course lancée dans ces 700 ms le voyait s'ouvrir par-dessus et la mettre en pause (TECH-017). Il ne s'ouvre plus que si le joueur est encore au menu, sans fenêtre, et n'a pas fini le tutoriel entre-temps.
+- **`test-browser-moteurs` (Firefox et WebKit, en échec depuis #113)** : (a) la publication testée était celle de « Premiers Éclats » NON modifié, refusée d'avance depuis COMPLETE-019 (une copie non modifiée d'un circuit officiel ne se publie pas) : le test change le décor de la copie (la signature change, pas la trajectoire), comme `test-copie-officiel` ; (b) l'étape « WebGL » attendait une image dans une fenêtre fixe de 1,5 s : dans WebKit sous écran virtuel (rendu logiciel, ~4 images/s, banc d'essai de la qualité au premier lancement) elle échouait selon la charge ; elle attend maintenant 2 nouvelles images, 15 s au plus. Vérifié en local dans les trois moteurs (Chromium, Firefox et WebKit).
+
 ## Bêta 0.31.2 — les 16 constats P3 de la recette de stabilisation (REC-002 à REC-014, REC-016 à REC-018)
 
 **`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucune physique, aucun circuit, aucune clé touchés ; aucune base touchée ; `submit-score` non modifiée. Chaque constat a été reproduit dans Chromium (téléphone simulé 844 × 390 et 390 × 844, français, anglais, espagnol) AVANT correction ; chaque test ajouté échoue sur la 0.31.1 et passe ici (`tools/test-browser-recette-p3.mjs`, `tools/test-reglages-onglets.mjs`, `tools/test-i18n.mjs`, `tools/test-coach.mjs`, `tools/test-quota-sauvegardes.mjs`).

@@ -751,7 +751,7 @@ body:has(#replay-bar:not(.hidden)) #fs-btn { display: none !important; }      /*
   .finish-panel > .fin-medal, .finish-panel > #fin-title, .finish-panel > .fin-time, .finish-panel > .fin-reward, .finish-panel > .fin-xp { grid-column: 1; text-align: center; }
   .finish-panel > .fin-detail, .finish-panel > .fin-goal, .finish-panel > .fin-online, .finish-panel > .fin-coach { grid-column: 2; }
   /* REC-005 : l'arrivée chargée (niveau, objectif, conseils) dépasse l'écran : les détails défilent, les boutons restent collés en bas du panneau, toujours atteignables. */
-  .finish-panel > .fin-actions { display: block; grid-column: 2; position: sticky; bottom: -12px; z-index: 1; margin-bottom: -12px; padding: 4px 0 12px; background: rgba(30, 20, 60, 0.97); }
+  .finish-panel > .fin-actions { display: block; grid-column: 2; grid-row: span 3; align-self: end; position: sticky; bottom: -12px; z-index: 1; margin-bottom: -12px; padding: 4px 0 12px; background: rgba(30, 20, 60, 0.97); }
   .finish-panel .row.small-row .btn { padding: 5px 8px; font-size: 12px; }
   .toast { bottom: auto; top: calc(8px + env(safe-area-inset-top)); }      /* (le message ne passe plus devant les boutons de l'arrivée) */
 }
