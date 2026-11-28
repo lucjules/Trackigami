@@ -256,6 +256,35 @@ try {
       await ctx.close();
     });
   }
+
+  // ───────────── REC-006 : Échap ferme une fenêtre dont un champ de texte a le focus (clavier) ─────────────
+  for (const lang of ['fr', 'en']) {
+    await test(`REC-006 clavier ${lang} : Échap ferme « Importer un circuit » et la fenêtre Multijoueur (champ actif) ; il ne quitte pas l’éditeur depuis un champ`, async () => {
+      const { ctx, page } = await open('kb', lang, { enter: true });
+      const modalOpen = () => page.evaluate(() => window.copytrack.ui.modalOpen);
+      const focusKind = () => page.evaluate(() => document.activeElement && document.activeElement.tagName);
+      for (const [what, open_, sel] of [['import', () => window.copytrack.importModal(false), '#modal textarea, #modal input'], ['multijoueur', () => window.copytrack.multiMenu(), '#mp-code']]) {
+        await page.evaluate(open_); await sleep(400);
+        assert.equal(await modalOpen(), true, what + ' : fenêtre ouverte');
+        await page.locator(sel).first().focus();
+        assert.ok(['INPUT', 'TEXTAREA'].includes(await focusKind()), what + ' : un champ de texte a le focus');
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !window.copytrack.ui.modalOpen, null, { timeout: 4000, polling: 50 }).catch(() => {});
+        assert.equal(await modalOpen(), false, what + ' : Échap doit fermer la fenêtre depuis le champ');
+      }
+      // Non-régression : dans l'éditeur, Échap tapé dans le champ de recherche ne quitte pas l'éditeur.
+      await page.evaluate(async () => {
+        const { scriptTrack } = await import('/js/track.js');
+        await window.copytrack.openEditor({ code: scriptTrack('Essai', 'start', { l: 8 }).encode(), name: 'Essai' });
+      });
+      await page.waitForFunction(() => window.copytrack.session && window.copytrack.session.kind === 'editor', null, { timeout: 30000, polling: 100 });
+      await page.evaluate(() => window.copytrack.ui.closeModal()); await sleep(400);
+      await page.locator('#ed-palette input[type="search"], #ed-palette input').first().focus();
+      await page.keyboard.press('Escape'); await sleep(600);
+      assert.equal(await page.evaluate(() => window.copytrack.mode), 'editor', 'Échap dans un champ de l’éditeur ne doit pas quitter l’éditeur');
+      await ctx.close();
+    });
+  }
 } finally {
   await browser.close(); server.kill();
   console.log(failures ? `\n${failures} échec(s)` : '\nrecette P3 : tout est vert');

@@ -255,7 +255,7 @@ Le clavier, la manette et le tactile alimentent **un seul état** (`js/input.js`
 | Contexte | Quand | Prend en compte |
 | --- | --- | --- |
 | `capture` | une case de liaison attend une touche ou un bouton | la capture seulement (Échap l'annule) |
-| `modal` | une fenêtre (`ui.modal`) est ouverte | Échap / « retour » (fermer ; mais `Input` ne lit **aucune** touche quand le focus est dans un champ de texte, une zone de texte ou une liste : Échap n'y ferme pas la fenêtre, `js/input.js`), flèches et « valider » à la manette ; **aucune** action de course ni raccourci d'éditeur |
+| `modal` | une fenêtre (`ui.modal`) est ouverte | Échap / « retour » (fermer : Échap ferme aussi la fenêtre quand le focus est dans un champ de texte ou une liste, `js/input.js`, REC-006 ; hors fenêtre, `Input` ne lit **aucune** touche quand le focus est dans un champ), flèches et « valider » à la manette ; **aucune** action de course ni raccourci d'éditeur |
 | `overlay` | pause ou arrivée affichée | la course (Échap / P reprend, T / Entrée rejoue à l'arrivée) et la navigation de menu ; « valider » demande un relâchement préalable |
 | `race` | course sans superposition | touches, manette et boutons tactiles de course |
 | `editor` | éditeur | raccourcis de l'éditeur, dont les raccourcis Ctrl |
