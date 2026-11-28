@@ -202,6 +202,7 @@ export const wiringMethods = {
       case 'pause-camera': if (s && s.cycleCamera) { s.cycleCamera(); this.syncPauseQuick(); } break;
       case 'restart': if (s && s.opts && s.opts.chain) { this.ui.hideOverlay('pause'); this.restartChain(); } else if (s && s.restart) { this.ui.hideOverlay('pause'); s.restart(); } break;      // (enchaînement : tout, à la manche 1)
       case 'quit': this.quitRace(); break;
+      case 'rotate-quit': if (this.mode === 'editor') this.leaveEditor(); else this.quitRace(); break;      // REC-012 : l'invite « Tourne ton téléphone » recouvre tout ; ce bouton permet de sortir sans pivoter (l'éditeur enregistre à la sortie)
       case 'watch-replay': this.watchReplay(); break;
       case 'share-ghost': this.shareGhost(); break;
       case 'export-video': if (s && s.exportVideo) s.exportVideo(); break;

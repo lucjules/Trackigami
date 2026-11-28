@@ -36,7 +36,7 @@ const VIEW = { land: { width: 844, height: 390 }, port: { width: 390, height: 84
 /** Page neuve (accueil affiché) : `kind` = land | port | kb, `lang` = fr | en. */
 async function open(kind, lang, { enter = false, name = 'Recette', extra = {} } = {}) {
   const touch = kind !== 'kb';
-  const ctx = await browser.newContext({ locale: lang === 'en' ? 'en-US' : 'fr-FR', viewport: VIEW[kind], deviceScaleFactor: 1, hasTouch: touch, isMobile: touch, serviceWorkers: 'block', ...extra });
+  const ctx = await browser.newContext({ locale: { en: 'en-US', es: 'es-ES' }[lang] || 'fr-FR', viewport: VIEW[kind], deviceScaleFactor: 1, hasTouch: touch, isMobile: touch, serviceWorkers: 'block', ...extra });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !OFFLINE.test(m.text() + (m.location().url || ''))) errors.push('console: ' + m.text()); });
@@ -191,6 +191,30 @@ try {
       assert.ok(m.left >= 0 && m.right <= m.vw, `la bannière (${Math.round(m.left)} → ${Math.round(m.right)}) sort de l'écran (${m.vw}) : ${JSON.stringify(m)}`);
       const overlap = !m.hidden && m.left < m.mm.r && m.right > m.mm.l && m.top < m.mm.b && m.bottom > m.mm.t;
       assert.ok(!overlap, `la bannière passe sous la mini-carte : ${JSON.stringify(m)}`);
+      await ctx.close();
+    });
+  }
+
+  // ───────────── REC-012 : portrait : l'invite « Tourne ton téléphone » laisse une sortie (course et éditeur) ─────────────
+  const HINT = { fr: ['Tourne ton téléphone', 'Retour au menu'], en: ['Turn your phone', 'Back to menu'], es: ['Gira el teléfono', 'Volver al menú'] };
+  for (const lang of ['fr', 'en', 'es']) for (const what of ['race', 'editor']) {
+    await test(`REC-012 portrait ${lang} : depuis ${what === 'race' ? 'une course' : 'l’éditeur'}, « ${HINT[lang][1]} » sort sans pivoter`, async () => {
+      const { ctx, page } = await open('port', lang, { enter: true });
+      await page.evaluate(() => window.copytrack.quality.apply('ultrapotato'));
+      await page.evaluate((what) => { const A = window.copytrack; if (what === 'race') A.playBuiltin(0); else A.openEditor({ name: 'Essai', code: null, fresh: true }); }, what);
+      await page.waitForFunction((what) => window.copytrack.mode === what, what, { timeout: 30000, polling: 100 });
+      await sleep(500);
+      const h = await page.evaluate(() => {
+        const el = document.getElementById('rotate-hint'), b = el.querySelector('button'), r = b.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return { shown: !el.classList.contains('hidden'), text: el.textContent, btn: b.textContent.trim(), reachable: b === top, inScreen: r.top >= 0 && r.bottom <= window.innerHeight, h: r.height };
+      });
+      assert.ok(h.shown, 'l’invite de rotation est affichée en portrait');
+      assert.ok(h.text.includes(HINT[lang][0]) && h.btn === HINT[lang][1], `textes de l’invite (${lang}) : ${JSON.stringify(h)}`);
+      assert.ok(h.reachable && h.inScreen && h.h >= 40, `le bouton doit être visible et touchable : ${JSON.stringify(h)}`);
+      await page.touchscreen.tap(195, await page.evaluate(() => { const r = document.querySelector('#rotate-hint button').getBoundingClientRect(); return r.y + r.height / 2; }));
+      await page.waitForFunction(() => window.copytrack.mode === 'menu', null, { timeout: 10000, polling: 100 });
+      assert.ok(await page.evaluate(() => document.getElementById('rotate-hint').classList.contains('hidden')), 'l’invite disparaît au menu');
       await ctx.close();
     });
   }

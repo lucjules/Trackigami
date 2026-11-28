@@ -691,6 +691,7 @@ body.touch .t-top { top: auto; right: auto; left: 12px; bottom: 112px; flex-dire
 
 #rotate-hint { position: fixed; inset: 0; z-index: 60; background: rgba(14, 8, 30, 0.92); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 22px; padding: 30px; }
 #rotate-hint div { max-width: 320px; line-height: 1.5; }
+#rotate-hint .btn { margin-top: 18px; }      /* REC-012 : sortie possible sans pivoter */
 .fs-btn { position: fixed; z-index: 13; left: calc(10px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); font-size: 18px; }
 
 .t-zone { position: absolute; left: 0; top: 18%; bottom: 0; width: 50%; pointer-events: auto; touch-action: none; display: none; }

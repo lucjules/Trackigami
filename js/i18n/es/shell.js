@@ -162,6 +162,7 @@ export default {
   'Accepter': 'Aceptar',
   'Refuser': 'Rechazar',
   'Menu': 'Menú',
+  'Retour au menu': 'Volver al menú',
   'Quitter': 'Salir',
   'Voir plus': 'Ver más',
   'Impossible de démarrer le jeu (WebGL indisponible ?) :': 'No se puede iniciar el juego (¿WebGL no disponible?):',

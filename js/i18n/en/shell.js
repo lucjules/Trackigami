@@ -135,6 +135,7 @@ export default {
   'Accepter': 'Accept',
   'Refuser': 'Decline',
   'Menu': 'Menu',
+  'Retour au menu': 'Back to menu',
   'Quitter': 'Quit',
   'Voir plus': 'Show more',
   'Impossible de démarrer le jeu (WebGL indisponible ?) :': 'Unable to start the game (is WebGL unavailable?):',
