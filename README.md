@@ -3,7 +3,7 @@
 Jeu de course contre-la-montre **low-poly** dans le navigateur, avec éditeur de circuits.
 C'est un jeu original : décors, véhicules, pièces, musique et circuits ont été conçus pour ce projet.
 
-Version actuelle : **bêta 0.27.0** · [historique des versions](CHANGELOG.md) · [architecture](docs/ARCHITECTURE.md) · [index des modules](docs/MODULES.md)
+Version actuelle : **bêta 0.28.0** · [historique des versions](CHANGELOG.md) · [architecture](docs/ARCHITECTURE.md) · [index des modules](docs/MODULES.md)
 
 ## Jouer
 
@@ -36,6 +36,7 @@ Le jeu s'**installe comme une application** (bouton d'installation du navigateur
 - **Chapitre d'une traite** : sur un chapitre ouvert, bouton « ⏱ D'une traite » : ses 6 circuits à la suite, au **temps cumulé**, avec un **classement à part** (« recommencer » reprend tout à la manche 1 ; ni record par circuit, ni médaille, ni pièces ; chaque enchaînement est rejoué manche par manche par le serveur). La carrière entière n'est pas proposée (trop longue pour le classement).
 - **Copie d'un circuit officiel** : sur la fiche d'un circuit de la carrière, « ✎ Copier dans l'éditeur » ouvre une **copie** dans « Mes circuits » (clé `u-…` propre, mention « Dérivé de … ») ; l'original et son classement ne changent pas. Une copie **non modifiée** ne se publie pas (ce n'est pas ton travail) ; une fois modifiée, si.
 - **Mode photo** (Replay Theater, « 📷 Photo ») : caméra libre, toute l'interface masquée, lecture en pause ; Entrée enregistre une image PNG (`trackigami-photo-….png`), Échap revient. Visuel seulement : la course rejouée n'est jamais modifiée.
+- **Signature « pliage »** : le circuit se **déplie** pendant le décompte de départ (chaque tronçon se couche en grandissant, du départ vers l'arrivée), les écrans et fenêtres s'ouvrent **en facettes**, et chaque pièce posée dans l'éditeur « s'assoit ». Visuel seulement, coupé par « animations réduites » (réglage ou système).
 - **Défi du jour** : un circuit généré à partir de la date, le même pour tout le monde, vérifié par le pilote automatique.
 - **Médailles** Bronze / Argent / Or / Cristal, chronos intermédiaires, réapparition au dernier checkpoint.
 - **Replays — Replay Theater** : chaque course est enregistrée (commandes seulement, la physique est déterministe) et se revoit à l'identique, de ×0,25 à ×4. Le Theater ajoute une **barre de temps** (aller et venir, secteurs et incidents marqués), jusqu'à **trois courses à comparer** sur la piste (ancien record, fantôme or, record mondial, rivaux), les caméras **libre** et **cinématique** en plus des caméras TV et orbite, et un **panneau d'analyse** (trajectoires sur la carte, vitesses, écarts, secteurs).
