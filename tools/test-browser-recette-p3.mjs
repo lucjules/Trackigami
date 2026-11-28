@@ -26,6 +26,7 @@ let failures = 0;
 const errors = [];
 const OFFLINE = /fonts\.(googleapis|gstatic)|supabase\.co|net::ERR|Failed to load resource|ERR_INTERNET_DISCONNECTED/;
 async function test(name, fn) {
+  if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return;      // (ONLY=REC-011 : ne lancer que les tests dont le nom correspond)
   const before = errors.length;
   try { await fn(); if (errors.length > before) throw new Error('erreurs de la page : ' + errors.slice(before).join(' | ')); console.log('  ok   ' + name); }
   catch (e) { failures++; console.log('  FAIL ' + name + '\n       ' + String(e.stack || e.message).split('\n').slice(0, 8).join('\n       ')); }
@@ -285,6 +286,30 @@ try {
       await ctx.close();
     });
   }
+
+  // ───────────── REC-011 : deux onglets du même navigateur : les réglages de l'un n'écrasent plus ceux de l'autre ─────────────
+  await test('REC-011 deux onglets : champ de vision de A et volume de B gardés tous les deux, et A reçoit le volume sans recharger', async () => {
+    const { ctx, page: A } = await open('kb', 'fr', { enter: true, name: 'Onglets' });
+    const B = await ctx.newPage();
+    B.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+    await B.route(/fonts\.(googleapis|gstatic)\.com|supabase\.co/, (r) => r.abort());
+    await B.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'load' });
+    await B.waitForSelector('#wl-name', { state: 'visible', timeout: 20000 });
+    await enterMenu(B, 'Onglets');
+    await A.evaluate(() => { const a = window.copytrack; a.settings.fovAdd = 7; a.saveSettings(); });
+    await B.evaluate(() => { const a = window.copytrack; a.settings.volume = 0.31; a.saveSettings(); });      // (B n'a pas rechargé : il ignore le champ de vision de A)
+    const stored = await A.evaluate(() => JSON.parse(localStorage.getItem('shardway.settings')));
+    assert.equal(stored.fovAdd, 7, 'le champ de vision de A est perdu : ' + stored.fovAdd);
+    assert.equal(stored.volume, 0.31);
+    assert.equal(await B.evaluate(() => window.copytrack.settings.fovAdd), 7, 'B reprend le réglage de A en enregistrant');
+    await A.waitForFunction(() => window.copytrack.settings.volume === 0.31, null, { timeout: 5000, polling: 50 });
+    // Rechargé, A retrouve les deux réglages.
+    await A.reload({ waitUntil: 'load' });
+    await A.waitForFunction(() => window.copytrack && window.copytrack.mode === 'menu', null, { timeout: 60000, polling: 100 });
+    const st = await A.evaluate(() => ({ fov: window.copytrack.settings.fovAdd, volume: window.copytrack.settings.volume }));
+    assert.deepEqual(st, { fov: 7, volume: 0.31 });
+    await ctx.close();
+  });
 } finally {
   await browser.close(); server.kill();
   console.log(failures ? `\n${failures} échec(s)` : '\nrecette P3 : tout est vert');

@@ -21,6 +21,18 @@ export const settingsMethods = {
     this._renderQualityInfo();
   },
 
+  // Réglages repris d'un autre onglet (évènement « storage », REC-011) : on applique ce que le jeu a gardé en mémoire (volumes, commandes, qualité, accessibilité) ; le reste
+  // (champ de vision, caméras…) est relu à la prochaine course.
+  _settingsFromOutside(keys) {
+    const s = this.settings, has = (...ks) => ks.some((k) => keys.includes(k));
+    if (has('keys', 'pad')) this.input.setBindings(s.keys, s.pad);
+    if (has('padDeadzone', 'padSens', 'haptics')) this.input.setPadConfig({ deadzone: s.padDeadzone, sens: s.padSens, rumble: s.haptics });
+    if (has('volume')) this.audio.setVolume(s.volume);
+    if (has('musicVolume')) this.audio.setMusicVolume(s.musicVolume);
+    if (has('quality')) this._applyQuality();
+    if (has('uiScale', 'colorblind', 'showFps', 'reduceMotion')) this._applyAccess();
+  },
+
   _renderQualityInfo() {
     const el = $('opt-quality-info');
     if (!el) return;

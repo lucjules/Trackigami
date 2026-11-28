@@ -23,7 +23,7 @@ import { account } from './account.js';
 import { runWelcome } from './welcome.js';
 import { initI18n } from './i18n/boot.js';
 import { describeBuiltin, describeUser } from './trackDescriptor.js';
-import { loadSettings, saveSettings, getRecord, saveRecord, saveMyTrack, newId, formatTime, purgeOldRecords, purgeEditorTrials, getJSON, setJSON } from './storage.js';
+import { loadSettings, saveSettings, absorbSettings, settingsStorageKey, getRecord, saveRecord, saveMyTrack, newId, formatTime, purgeOldRecords, purgeEditorTrials, getJSON, setJSON } from './storage.js';
 import { dayKey } from './daily.js';
 import { Telemetry } from './telemetry.js';
 import { ErrorReport } from './errorReport.js';
@@ -598,6 +598,11 @@ const NO_WEBGL = 'Ce navigateur n’a pas pu démarrer la 3D (WebGL 2). Active l
     account.onNotice = (msg) => app.ui.flash(msg, 6);      // l'espace de l'appareil ne suffit pas à la sauvegarde du compte (TECH-007) : le joueur le sait
     online.onNotice = (msg) => app.ui.flash(msg, 6);      // une nouvelle identité d'invité n'est jamais créée en silence (TECH-026)
     onProfileChange(() => app.ui.updateCoins());          // un autre onglet a écrit le profil (TECH-027) : les pièces affichées suivent
+    window.addEventListener('storage', (e) => {            // un autre onglet a écrit les réglages (REC-011) : on reprend ce que cet onglet n'a pas changé et on l'applique
+      if (e.key !== settingsStorageKey()) return;
+      const keys = absorbSettings(app.settings);
+      if (keys.length) app._settingsFromOutside(keys);
+    });
     // (une synchronisation peut rapporter les records qu'un autre appareil, d'avant le changement de clé d'un circuit, gardait sous l'ancienne clé : on les copie, puis l'écran se met à jour)
     if (identity.kind === 'account') account.sync().then(() => { if (migrateBuiltinKeys()) app.refreshProgress(); }).catch(() => { /* hors ligne : reprise plus tard */ });
   } catch (err) {
