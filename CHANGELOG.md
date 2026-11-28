@@ -6,6 +6,17 @@ multijoueurs y sont liés. Une version qui change `PHYS_VER` impose de **redépl
 
 *Les nombres des sections anciennes (portées en cases, vitesses de saut…) sont ceux du monde de leur époque ; le monde est passé de cases de 24 m à 32 m en 0.9.11.*
 
+## Bêta 0.30.0 — la fiche publique d'un joueur (COMPLETE-023)
+
+**`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucune physique, aucun circuit, aucune clé touchés ; `submit-score` non modifiée (aucun redéploiement) ; **une étape SQL nouvelle, la 24 (`supabase/etape24-fiche-joueur.sql`), À LANCER À LA MAIN** (rien n'a été exécuté sur la production) : elle ne crée qu'une fonction de lecture. Sans elle, le jeu marche comme avant et l'écran dit que le serveur n'est pas à jour.
+
+- **Base (`supabase/etape24-fiche-joueur.sql`)** — `player_card(pid, pv)` : une requête, `security definer`, `search_path` fixé, lisible **sans session** (jamais ouverte à `public`). Renvoie des données **déjà publiques** : pseudo, titre, date d'inscription, **nombre** d'abonnés (jamais la liste), 24 circuits publiés non masqués au plus, 120 temps officiels au plus (clés `b-…` sans variante, duel ni saison), 10 records notables au plus (place calculée comme le classement, sur les 200 temps les plus récents). **Jamais** de commandes, de fantôme, de temps intermédiaires, d'ami, de compte ni de modération. Joueur inconnu : `null`.
+- **Client (`js/playerCard.js`)** — chargement par lecture publique (`player_card` ajoutée à `PUBLIC_RPC` : aucun joueur anonyme créé), réponse **assainie et bornée** (champs en trop écartés, textes coupés, valeurs absurdes rejetées), médailles calculées avec les barèmes des circuits du jeu (`medalFor`) ; étape SQL absente : `PlayerCardMissing`.
+- **Écran (`js/app/playerCard.js`)** — « 👤 Fiche du joueur » : titre, inscription, abonnés, médailles (cristal, or, argent, bronze et circuits courus), records notables avec leur place, circuits publiés (« Voir le circuit »). Deux entrées : le **pseudo d'une ligne de classement** (bouton, au clavier aussi) et **« 👤 Fiche »** à côté de « Suivre » sur un circuit de la communauté. Pseudo et noms de circuits des joueurs : échappés et jamais traduits (RISK-002).
+- **Textes** — français, anglais et espagnol (`js/i18n/{en,es}/online.js`) ; politique de confidentialité (français et anglais) complétée, date de mise à jour 28 novembre 2026. Espagnol : à faire relire par un locuteur natif, comme le reste.
+- **Tests** — `tools/test-etape24-sql.sh` (30 contrôles sur PostgreSQL 16, dans `npm run test:sql` ; les tests des étapes 21 à 23, de sécurité et des comptes ignorent la ligne « étape 24 » de `verify-prod.sql`, qui est éprouvée par le nouveau), `tools/test-fiche-joueur.mjs`, `tools/test-browser-fiche-joueur.mjs`.
+- **Limites** — les temps officiels sont lus pour la physique du jeu (`PHYS_VER`) : après un changement de physique, les médailles repartent de zéro tant que le joueur n'a pas rejoué ; les records notables viennent des 200 temps les plus récents du joueur ; un titre inconnu du jeu n'est pas affiché ; pas de recherche de joueur par pseudo (la fiche s'ouvre depuis un classement ou un circuit).
+
 ## Bêta 0.29.0 — l'espagnol, troisième langue du jeu (COMPLETE-022)
 
 **`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucune physique, aucun circuit, aucune clé touchés ; `submit-score` non modifiée (aucun redéploiement) ; aucune base touchée (`npm run test:sql` non lancé : rien à tester).

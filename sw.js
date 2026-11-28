@@ -1,7 +1,7 @@
 // Service worker généré par tools/gen-sw.mjs : ne pas modifier à la main.
 // Jeu hors ligne : les fichiers du jeu sont gardés en cache ; le réseau reste prioritaire
 // pour récupérer les mises à jour quand il est disponible.
-const CACHE = 'copytrack-256a139da0';
+const CACHE = 'copytrack-b94a3ff42b';
 const FILES = [
   "./",
   "assets/fonts/OFL.txt",
@@ -48,6 +48,7 @@ const FILES = [
   "js/app/moderation.js",
   "js/app/modes.js",
   "js/app/multi.js",
+  "js/app/playerCard.js",
   "js/app/profile.js",
   "js/app/raceHub.js",
   "js/app/rewards.js",
@@ -212,6 +213,7 @@ const FILES = [
   "js/pieceFacts.js",
   "js/pieces.js",
   "js/placement.js",
+  "js/playerCard.js",
   "js/playerText.js",
   "js/prefabs.js",
   "js/profile.js",
