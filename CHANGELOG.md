@@ -6,6 +6,16 @@ multijoueurs y sont liés. Une version qui change `PHYS_VER` impose de **redépl
 
 *Les nombres des sections anciennes (portées en cases, vitesses de saut…) sont ceux du monde de leur époque ; le monde est passé de cases de 24 m à 32 m en 0.9.11.*
 
+## Bêta 0.27.0 — mode photo du Replay Theater (COMPLETE-020)
+
+**`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucune physique, aucun circuit, aucune clé touchés ; la fonction `submit-score` n'est pas modifiée (aucun redéploiement) ; aucune base touchée (`npm run test:sql` non lancé : rien à tester). Visuel seulement.
+
+- **Mode photo (`js/photo.js`, `js/theater/session.js`, `js/race/replayMode.js`, `index.html`, `css/style.css`)** — bouton **« 📷 Photo »** de la barre du Theater : passe à la **caméra libre** (glisser pour cadrer, molette pour s'approcher), **masque toute l'interface** (HUD et mini-carte, barre de temps, panneau d'analyse, barre du replay, boutons tactiles) et les étiquettes de noms des fantômes, met la lecture **en pause**. **Entrée, P ou « 📷 Prendre la photo »** enregistre l'image de la scène en **PNG** de la taille du canvas, nommée **`trackigami-photo-<circuit>-<m>m<ss>s.png`** (préfixe du jeu) ; **Échap ou « Retour »** revient à la caméra, à l'état de pause et aux étiquettes d'avant, **sans quitter le replay**. Une seule petite barre reste visible (hors de l'image : elle n'est pas dans le canvas). Indisponible pendant un export vidéo. Le dessin est refait juste avant la lecture du canvas (un canvas WebGL lu après coup est blanc : défaut rencontré et corrigé pendant les essais).
+- **Aucun effet sur le rejeu ni la physique** — la photo ne lit que l'image ; la lecture est en pause (aucun pas ne tourne), l'état de la course n'est jamais écrit. Démontré dans Chromium : mêmes pas et même position avant et après la prise de vue, et le replay mené à son terme redonne **exactement** le temps enregistré.
+- **Textes** français et anglais (`js/i18n/en/hub.js` ; **à faire relire par un locuteur natif**).
+- **Tests** — `tools/test-photo.mjs` (nouveau, `npm test` : nom de fichier sûr, lecture du canvas, téléchargement) ; `tools/test-browser-photo.mjs` (nouveau, `npm run test:browser` : caméra libre, interface masquée (HUD, barre, panneau, replay), pause, PNG valide de la taille du canvas et non vide, Échap sans quitter le replay, temps final identique, anglais).
+- **Limites** — la photo est la scène seule : ni voiture « fantôme » masquée à part ni filtre ; sur un très petit écran la barre du mode photo passe sur deux lignes ; la qualité suit celle de l'affichage (pas de rendu en haute définition). Le contenu de l'image n'est vérifié que par sa validité et sa taille (et à l'œil, une fois, pendant les essais : voiture et piste visibles, aucune interface).
+
 ## Bêta 0.26.0 — ouvrir une copie d'un circuit officiel dans l'éditeur (COMPLETE-019)
 
 **`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucune physique, aucun circuit, aucune clé de circuit officiel touchés. **Aucune base touchée** (`npm run test:sql` non lancé : rien à tester). **La fonction `submit-score` change** (nouvelle règle de publication, dans la fermeture de `verify.js`) : à **redéployer** ; sans cela, seul le garde-fou du jeu refuse la publication (le serveur accepterait encore une copie non modifiée venue d'un client modifié).
