@@ -280,6 +280,7 @@ kbd {
 
 .finish-panel { text-align: center; align-items: center; }
 .finish-panel .row { justify-content: center; margin-top: 8px; }
+.fin-actions { display: contents; }      /* REC-005 : les deux rangées de boutons forment un bloc (collant en bas sur téléphone en paysage, voir plus bas) */
 .fin-time { font-size: clamp(40px, 8vw, 64px); font-weight: 700; font-variant-numeric: tabular-nums; font-style: italic; }
 .fin-detail { color: var(--muted); font-size: 16px; line-height: 1.5; }
 .fin-detail b { color: var(--text); }
@@ -736,7 +737,9 @@ body.ov-open #touch, body.ov-open .hud-br, body.ov-open .hud-hint, body.ov-open 
 @media (max-height: 520px) and (min-width: 600px) {
   .overlay .finish-panel { display: grid; grid-template-columns: minmax(180px, 0.8fr) 1.2fr; grid-auto-flow: row dense; column-gap: 16px; row-gap: 4px; align-items: start; width: min(760px, 96vw); }
   .finish-panel > .fin-medal, .finish-panel > #fin-title, .finish-panel > .fin-time, .finish-panel > .fin-reward, .finish-panel > .fin-xp { grid-column: 1; text-align: center; }
-  .finish-panel > .fin-detail, .finish-panel > .fin-goal, .finish-panel > .fin-online, .finish-panel > .fin-coach, .finish-panel > .row { grid-column: 2; }
+  .finish-panel > .fin-detail, .finish-panel > .fin-goal, .finish-panel > .fin-online, .finish-panel > .fin-coach { grid-column: 2; }
+  /* REC-005 : l'arrivée chargée (niveau, objectif, conseils) dépasse l'écran : les détails défilent, les boutons restent collés en bas du panneau, toujours atteignables. */
+  .finish-panel > .fin-actions { display: block; grid-column: 2; position: sticky; bottom: -12px; z-index: 1; margin-bottom: -12px; padding: 4px 0 12px; background: rgba(30, 20, 60, 0.97); }
   .finish-panel .row.small-row .btn { padding: 5px 8px; font-size: 12px; }
   .toast { bottom: auto; top: calc(8px + env(safe-area-inset-top)); }      /* (le message ne passe plus devant les boutons de l'arrivée) */
 }
@@ -886,10 +889,10 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 /* Le panneau d'état suit la hauteur réelle de la barre du haut (qui peut passer sur 2 lignes). */
 
 /* ---- Écran d'accueil (pseudo / compte) ---- */
-.welcome { position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto;
+.welcome { position: fixed; inset: 0; z-index: 400; display: flex; padding: 16px; overflow: auto;      /* REC-002 : la carte se centre par « margin: auto » (centrer en flex rendait son haut inatteignable quand elle dépasse l'écran) */
   background: radial-gradient(ellipse at 50% 20%, rgba(60, 40, 120, 0.9), rgba(23, 15, 46, 0.98) 70%); }
 .welcome.hidden { display: none; }
-.welcome-card { width: min(440px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px 22px 20px; backdrop-filter: blur(6px); text-align: center; }
+.welcome-card { margin: auto; width: min(440px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px 22px 20px; backdrop-filter: blur(6px); text-align: center; }
 .welcome-card .logo { font-size: 30px; margin-bottom: 4px; }
 .wl-lang { display: flex; justify-content: flex-end; gap: 4px; margin: -8px -8px 4px 0; }
 .wl-lang button { font: inherit; font-size: 12px; color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 3px 9px; cursor: pointer; }
@@ -1469,6 +1472,11 @@ body.hud-editing > section, body.hud-editing #touch { display: none !important; 
 #hub-fav[aria-pressed="true"] { color: var(--amber); border-color: rgba(255, 191, 60, 0.6); }
 .hub { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
 @media (max-width: 960px) { .hub { grid-template-columns: minmax(0, 1fr); } }
+/* REC-003 : téléphone en paysage : la carte et la colonne du classement côte à côte (avant, la carte prenait tout l'écran et son glisser ne faisait pas défiler). */
+@media (max-width: 960px) and (max-height: 520px) and (min-width: 560px) {
+  .hub { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  #hub-map { height: clamp(170px, calc(100dvh - 150px), 320px); }
+}
 .hub-main { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .hub-map-wrap { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #16122b; }
 #hub-map { display: block; width: 100%; height: clamp(260px, 58vh, 640px); cursor: grab; touch-action: none; }
@@ -1560,6 +1568,9 @@ body.hud-editing > section, body.hud-editing #touch { display: none !important; 
 @media (max-width: 960px) {
   #race-hub .hub { padding-bottom: 84px; }
   #race-hub .hub-play { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); width: auto; z-index: 12; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+}
+@media (max-width: 960px) and (max-height: 520px) and (min-width: 560px) {
+  #race-hub .hub-play { left: calc(50% + 7px); }      /* REC-003 : « Jouer » ne couvre que la colonne de droite, pas la carte */
 }
 /* La scène de démonstration reste visible derrière la fiche, assombrie : le texte reste lisible sur un décor clair. */
 #race-hub { background: linear-gradient(180deg, rgba(23, 15, 46, 0.86) 0%, rgba(23, 15, 46, 0.62) 55%, rgba(23, 15, 46, 0.8) 100%); }

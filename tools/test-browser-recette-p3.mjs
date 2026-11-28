@@ -1,0 +1,156 @@
+// Constats P3 de la recette de stabilisation (docs/audit/RECETTE-STABILISATION.md §5), dans un vrai navigateur :
+//   node tools/test-browser-recette-p3.mjs   (npm run test:browser)
+// Téléphone simulé en paysage (844 × 390) et en portrait (390 × 844), français et anglais ; clavier + souris (1280 × 720) pour les constats clavier.
+// Chaque bloc porte l'identifiant du constat (REC-0xx). Playwright absent : test ignoré (ÉCHEC en CI / REQUIRE_BROWSER=1).
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import assert from 'node:assert/strict';
+
+const require = createRequire(import.meta.url);
+let chromium;
+const REQUIRED = !!(process.env.CI || process.env.REQUIRE_BROWSER);
+const skip = (why) => { console.log((REQUIRED ? '  FAIL ' : '  skip ') + why + (REQUIRED ? ' : le test navigateur est OBLIGATOIRE ici (CI / REQUIRE_BROWSER)' : ' : test navigateur ignoré')); process.exit(REQUIRED ? 1 : 0); };
+try { ({ chromium } = require('playwright')); } catch { skip('playwright introuvable'); }
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = 9300 + Math.floor(Math.random() * 90);
+const server = spawn(process.execPath, [join(root, 'tools/serve.mjs'), String(PORT)], { stdio: 'ignore' });
+let browser;
+try { browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] }); }
+catch (e) { server.kill(); skip('Chromium introuvable (' + String(e.message).split('\n')[0] + ')'); }
+
+let failures = 0;
+const errors = [];
+const OFFLINE = /fonts\.(googleapis|gstatic)|supabase\.co|net::ERR|Failed to load resource|ERR_INTERNET_DISCONNECTED/;
+async function test(name, fn) {
+  const before = errors.length;
+  try { await fn(); if (errors.length > before) throw new Error('erreurs de la page : ' + errors.slice(before).join(' | ')); console.log('  ok   ' + name); }
+  catch (e) { failures++; console.log('  FAIL ' + name + '\n       ' + String(e.stack || e.message).split('\n').slice(0, 8).join('\n       ')); }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const VIEW = { land: { width: 844, height: 390 }, port: { width: 390, height: 844 }, kb: { width: 1280, height: 720 } };
+
+/** Page neuve (accueil affiché) : `kind` = land | port | kb, `lang` = fr | en. */
+async function open(kind, lang, { enter = false, name = 'Recette', extra = {} } = {}) {
+  const touch = kind !== 'kb';
+  const ctx = await browser.newContext({ locale: lang === 'en' ? 'en-US' : 'fr-FR', viewport: VIEW[kind], deviceScaleFactor: 1, hasTouch: touch, isMobile: touch, serviceWorkers: 'block', ...extra });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !OFFLINE.test(m.text() + (m.location().url || ''))) errors.push('console: ' + m.text()); });
+  await page.route(/fonts\.(googleapis|gstatic)\.com|supabase\.co/, (r) => r.abort());
+  await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'load' });
+  await page.waitForSelector('#wl-name', { state: 'visible', timeout: 20000 });
+  if (enter) await enterMenu(page, name);
+  return { ctx, page };
+}
+async function enterMenu(page, name = 'Recette') {
+  await page.locator('#wl-name').fill(name);
+  await page.locator('#wl-submit').evaluate((el) => el.click());
+  await page.waitForFunction(() => window.copytrack && window.copytrack.mode === 'menu', null, { timeout: 60000, polling: 100 });
+  await page.evaluate(() => { const A = window.copytrack; A.settings.tutorialDone = true; A.settings.telemetry = false; A.saveSettings(); });
+  await page.waitForFunction(() => window.copytrack.ui.modalOpen, null, { timeout: 3000, polling: 50 }).catch(() => {});
+  await page.evaluate(() => window.copytrack.ui.closeModal());
+}
+/** Glisser tactile réel (événements CDP) de (x0, y0) à (x1, y1). */
+async function drag(ctx, page, x0, y0, x1, y1) {
+  const c = await ctx.newCDPSession(page);
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
+  for (let i = 1; i <= 8; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 8, y: y0 + (y1 - y0) * i / 8 }] }); await sleep(25); }
+  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(300);
+}
+
+try {
+  // ───────────── REC-002 : accueil, téléphone en paysage : le sélecteur de langue est atteignable sur « Connexion » et « Créer un compte » ─────────────
+  for (const lang of ['fr', 'en']) for (const kind of ['land', 'port']) {
+    await test(`REC-002 accueil ${kind} ${lang} : haut de la carte et sélecteur de langue visibles sur chaque onglet`, async () => {
+      const { ctx, page } = await open(kind, lang);
+      for (const tab of ['guest', 'login', 'signup']) {
+        await page.locator(`#welcome [data-wl="${tab}"]`).evaluate((el) => el.click());
+        await sleep(300);
+        const m = await page.evaluate(() => {
+          const w = document.getElementById('welcome'); w.scrollTop = 0; const card = w.firstElementChild.getBoundingClientRect();
+          const lb = [...w.querySelectorAll('button')].find((b) => /^(Français|English)$/.test(b.textContent.trim())).getBoundingClientRect();
+          w.scrollTop = w.scrollHeight;
+          const bottom = w.firstElementChild.getBoundingClientRect().bottom;
+          return { cardTop: card.top, langTop: lb.top, langBottom: lb.bottom, vh: window.innerHeight, bottomAfterScroll: bottom };
+        });
+        assert.ok(m.cardTop >= 0, `${tab} : le haut de la carte est au-dessus de l'écran (${m.cardTop})`);
+        assert.ok(m.langTop >= 0 && m.langBottom <= m.vh, `${tab} : le sélecteur de langue est hors écran (${m.langTop})`);
+        assert.ok(m.bottomAfterScroll <= m.vh + 1, `${tab} : le bas de la carte n'est pas atteignable (${m.bottomAfterScroll} > ${m.vh})`);
+      }
+      await ctx.close();
+    });
+  }
+
+  // ───────────── REC-003 : fiche de circuit : la carte ne prend pas tout l'écran en paysage ; un glisser sur la colonne du classement fait défiler ─────────────
+  const openHub = async (page) => {
+    await page.evaluate(() => document.querySelector('#menu [data-action="sub-play"]').click());
+    await page.locator('#menu-sub-play [data-action="play"]').evaluate((el) => el.click());
+    await page.waitForFunction(() => document.querySelectorAll('#track-list .card .num').length > 5, null, { timeout: 20000 });
+    await page.locator('#track-list .card:has(.num) .thumb').first().evaluate((el) => el.click());
+    await page.waitForFunction(() => !document.getElementById('race-hub').classList.contains('hidden'), null, { timeout: 15000 });
+    await sleep(900);
+  };
+  for (const lang of ['fr', 'en']) for (const kind of ['land', 'port']) {
+    await test(`REC-003 fiche de circuit ${kind} ${lang} : le classement est atteignable en glissant ailleurs que sur la carte`, async () => {
+      const { ctx, page } = await open(kind, lang, { enter: true });
+      await page.evaluate(() => window.copytrack.quality.apply('ultrapotato'));
+      await openHub(page);
+      const g = await page.evaluate(() => {
+        const r = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+        return { vw: window.innerWidth, vh: window.innerHeight, map: r('hub-map'), board: r('hub-board'), facts: r('hub-facts'), legend: r('hub-legend') };
+      });
+      if (kind === 'land') {
+        assert.ok(g.map.h <= g.vh * 0.8, `la carte (${Math.round(g.map.h)} px) prend presque tout l'écran (${g.vh} px)`);
+        assert.ok(g.board.x > g.map.x + g.map.w - 2, `le classement (x=${Math.round(g.board.x)}) devrait être à droite de la carte (fin à ${Math.round(g.map.x + g.map.w)})`);
+      }
+      const before = await page.evaluate(() => document.getElementById('race-hub').scrollTop);
+      // Point de départ du glisser : dans la colonne du classement (paysage) ou sous la carte (portrait), jamais sur la carte ni sur la barre « Jouer ».
+      const sx = kind === 'land' ? Math.round(g.board.x + g.board.w / 2) : Math.round(g.vw / 2);
+      const sy = kind === 'land' ? 250 : Math.min(g.vh - 120, Math.round(g.legend.y + 4));
+      assert.ok(sy > 0 && sy < g.vh, 'point de départ du glisser dans l’écran');
+      await drag(ctx, page, sx, sy, sx, Math.max(8, sy - 200));
+      const after = await page.evaluate(() => document.getElementById('race-hub').scrollTop);
+      assert.ok(after - before > 100, `un glisser vertical hors de la carte devrait faire défiler la fiche (scrollTop ${before} → ${after})`);
+      await ctx.close();
+    });
+  }
+
+  // ───────────── REC-005 : arrivée chargée, téléphone en paysage : les deux rangées de boutons restent à l'écran ─────────────
+  for (const lang of ['fr', 'en']) {
+    await test(`REC-005 arrivée chargée land ${lang} : « Rejouer » et le second rang de boutons sont dans l'écran, sans défiler`, async () => {
+      const { ctx, page } = await open('land', lang, { enter: true });
+      await page.evaluate(() => {
+        const A = window.copytrack, $ = (id) => document.getElementById(id);
+        $('fin-medal').innerHTML = '<span class="medal"></span>';
+        $('fin-time').textContent = '00:48.167';
+        $('fin-reward').innerHTML = '+120 ◆<small>Bonus ×2</small>';
+        const xp = $('fin-xp'); xp.classList.remove('hidden');
+        xp.innerHTML = '<span class="xp-gain">+290 XP</span> <span class="xp-lv">Level 2 ⬆</span><span class="xp-bar"><i style="width:90%"></i></span><small class="xp-why">First finish of the day on this track +20 · New medal +120 · Bonus goal +30 · Daily challenges +40 · Streak +10</small>';
+        $('fin-detail').innerHTML = 'Medal earned : <b>Gold</b><br>Next goal : <b>00:45.800</b>';
+        const gl = $('fin-goal'); gl.classList.remove('hidden'); gl.textContent = '★ Bonus goal : finish in under 50.5 s — done! +50 ◆';
+        const on = $('fin-online'); on.classList.remove('hidden'); on.textContent = '🌍 Leaderboard : server unreachable (internet connection ?).';
+        const co = $('fin-coach'); co.classList.remove('hidden');
+        co.innerHTML = '<b>💡 Tips</b> compared to the gold ghost (00:48.108)<ol><li>Sector 1 : 0.06 s lost with no clear cause. Watch this passage in the Replay Theater.</li></ol><button class="btn">🎬 See these passages in the Replay Theater</button>';
+        $('fin-next').classList.remove('hidden');
+        A.ui.showOverlay('finish');
+      });
+      await sleep(400);
+      const m = await page.evaluate(() => {
+        const vh = window.innerHeight, ids = ['restart', 'next', 'quit', 'watch-replay', 'share-ghost', 'leaderboard', 'race-hub'];
+        const out = ids.map((a) => { const b = document.querySelector(`#finish [data-action="${a}"]`).getBoundingClientRect(); return { a, top: Math.round(b.top), bottom: Math.round(b.bottom) }; });
+        const panel = document.querySelector('#finish .finish-panel'), pr = panel.getBoundingClientRect();
+        return { vh, out, panelBottom: Math.round(pr.bottom), canScroll: panel.scrollHeight > panel.clientHeight };
+      });
+      for (const b of m.out) assert.ok(b.top >= 0 && b.bottom <= m.vh, `bouton « ${b.a} » hors écran (y ${b.top}–${b.bottom} pour ${m.vh} px) : ${JSON.stringify(m)}`);
+      await ctx.close();
+    });
+  }
+} finally {
+  await browser.close(); server.kill();
+  console.log(failures ? `\n${failures} échec(s)` : '\nrecette P3 : tout est vert');
+  process.exit(failures ? 1 : 0);
+}
