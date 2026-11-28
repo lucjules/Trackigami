@@ -16,8 +16,8 @@
 //   - clé HTML           : '<b>Rien</b> ne part.': '<b>Nothing</b> leaves.'   (paragraphes à balises : voir i18n/dom.js)
 // Les espaces autour du texte sont conservés ; les blancs internes sont réduits à un espace dans la clé comme dans le texte lu.
 
-export const LANGS = ['fr', 'en'];
-export const LANG_NAMES = { fr: 'Français', en: 'English' };
+export const LANGS = ['fr', 'en', 'es'];
+export const LANG_NAMES = { fr: 'Français', en: 'English', es: 'Español' };
 export const SOURCE_LANG = 'fr';
 
 let lang = SOURCE_LANG;
@@ -37,12 +37,13 @@ export const norm = (s) => s.replace(/\s+/g, ' ').trim();
 export function detectLang({ saved, navigatorLanguages = [], fresh = false } = {}) {
   if (LANGS.includes(saved)) return saved;
   const first = String(navigatorLanguages[0] || '').toLowerCase();
-  if (fresh && first && !first.startsWith('fr')) return 'en';
+  if (fresh && first && !first.startsWith('fr')) return first.startsWith('es') ? 'es' : 'en';      // (COMPLETE-022 : l'espagnol suit le navigateur ; ni français, ni espagnol : l'anglais, plus répandu)
   return SOURCE_LANG;
 }
 
 export const getLang = () => lang;
-export const locale = () => (lang === 'en' ? 'en-GB' : 'fr-FR');
+export const LOCALES = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES' };      // formats de dates et de nombres de chaque langue
+export const locale = () => LOCALES[lang] || LOCALES.fr;
 
 export function setLang(l) {
   const next = LANGS.includes(l) ? l : SOURCE_LANG;

@@ -46,6 +46,24 @@ const P = {
     groupEmpty: (n, g) => `Rule ${n}: ${g} contains nothing.`,
     varMissing: (n, k, v) => `Rule ${n}: counter ${k} does not exist (${v} counter${v > 1 ? 's' : ''}).`,
   },
+  // COMPLETE-022 : espagnol (à faire relire par un locuteur natif)
+  es: {
+    veh: { car: 'coche', moto: 'moto', boat: 'barco', glider: 'ala delta' }, group: (n) => `Grupo ${n}`, sec: (s) => s.toFixed(1).replace('.', ','),
+    start: 'Al inicio', cp: (n) => `Cuando se pasa el punto de control n.º ${n}`, cpAny: 'En cada punto de control pasado', lap: (n) => `Al inicio de la vuelta ${n}`,
+    time: (s) => `A los ${s} s de carrera`, zone: (g) => `Cuando el coche entra en ${g}`, vehEv: (v) => `Cuando el coche pasa a ${v}`,
+    cps: (op, n) => `puntos de control pasados ${op} ${n}`, lapC: (op, n) => `vuelta ${op} ${n}`, varC: (i, op, n) => `contador ${i} ${op} ${n}`, vehC: (v) => `como ${v}`,
+    shown: (g) => `${g} visible`, hidden: (g) => `${g} oculto`,
+    show: (g) => `mostrar ${g}`, hide: (g) => `ocultar ${g}`, toggle: (g) => `alternar ${g}`, grav: (n) => `gravedad al ${n} %`, varSet: (i, n) => `contador ${i} = ${n}`, varAdd: (i, op, n) => `contador ${i} ${op} ${n}`,
+    rule: (e, c, a) => (c ? `${e}, si ${c}: ${a}.` : `${e}: ${a}.`), and: ' y ', once: '(una vez)',
+    start_: 'la salida', finish_: 'la meta', cp_: 'un punto de control',
+    offBad: (g, w) => `${g} está oculto al inicio y ninguna regla lo muestra: contiene ${w}, la carrera no puede terminarse.`,
+    offEmpty: (g) => `${g} está oculto al inicio pero no contiene nada.`,
+    cpNever: (n, c, k) => `Regla ${n}: el circuito solo tiene ${c} paso${c > 1 ? 's' : ''} de punto de control, el n.º ${k} nunca ocurrirá.`,
+    lapNever: (n, l) => `Regla ${n}: el circuito solo tiene ${l} vuelta${l > 1 ? 's' : ''}.`,
+    zoneEmpty: (n, g) => `Regla ${n}: ${g} no contiene ninguna pieza, el coche nunca entrará en ella.`,
+    groupEmpty: (n, g) => `Regla ${n}: ${g} no contiene nada.`,
+    varMissing: (n, k, v) => `Regla ${n}: el contador ${k} no existe (${v} contador${v > 1 ? 'es' : ''}).`,
+  },
 };
 const L = () => P[getLang()] || P.fr;
 const gname = (track, g) => `« ${(track && track.groups && track.groups[g]) || L().group(g)} »`;

@@ -210,6 +210,6 @@ const PAGES = {
 // Une page : { id, title, html } dans la langue demandée (français par défaut). `legal` : réglages de js/config.js (les tests en passent d'autres).
 export function legalPage(id, lang = 'fr', legal = CONFIG.legal) {
   const P = PAGES[id] || PAGES.confidentialite;
-  const make = P[lang === 'en' ? 'en' : 'fr'];
+  const make = P[lang === 'fr' ? 'fr' : 'en'];      // (COMPLETE-022 : les textes juridiques n'existent qu'en français et en anglais ; en espagnol, la version anglaise : une traduction juridique se fait relire par un juriste)
   return { id: PAGES[id] ? id : 'confidentialite', ...make(legal) };
 }

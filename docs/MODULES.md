@@ -221,6 +221,7 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | `boot.js` | Démarrage de l'internationalisation : choix de la langue, chargement du dictionnaire, traducteur DOM, sélecteurs de langue. |
 | `dom.js` | Traducteur DOM : traduit à la volée ce que le jeu écrit dans la page (voir i18n.js pour le principe). |
 | `en.js` | Dictionnaire anglais : l'assemblage des dictionnaires par domaine (js/i18n/en/*.js). Chargé à la demande (voir i18n/boot.js). |
+| `es.js` | Dictionnaire espagnol (COMPLETE-022) : l'assemblage des dictionnaires par domaine (js/i18n/es/*.js), mêmes domaines et mêmes clés que le dictionnaire anglais (js/i18n/en.js). Chargé à la demande (voir i18n/boot.js). Traduction produite sans locuteur natif : À FAIRE RELIRE (docs/I18N.md). Les clés sont le FRANÇAIS, comme pour l'anglais. |
 
 ## `js/i18n/en/`
 
@@ -237,6 +238,22 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | `race.js` | Dictionnaire anglais — la course : messages au centre de l'écran, objectifs, carrière, arrivée, replay, caméras, décors, erreurs de circuit. |
 | `shell.js` | Dictionnaire anglais — l'enveloppe du jeu : accueil, menus, profil, options, commandes, fenêtres communes. |
 | `tracks.js` | Dictionnaire anglais — les descriptions des circuits intégrés (infobulles des cartes de la carrière). |
+
+## `js/i18n/es/`
+
+| Fichier | Rôle |
+| --- | --- |
+| `custom.js` | Dictionnaire « es » — domaine « custom » (COMPLETE-022) : mêmes clés que js/i18n/en/custom.js ; à FAIRE RELIRE par un locuteur natif. |
+| `data.js` | Dictionnaire « es » — domaine « data » (COMPLETE-022) : mêmes clés que js/i18n/en/data.js ; à FAIRE RELIRE par un locuteur natif. |
+| `editor.js` | Dictionnaire « es » — domaine « editor » (COMPLETE-022) : mêmes clés que js/i18n/en/editor.js ; à FAIRE RELIRE par un locuteur natif. |
+| `hub.js` | Dictionnaire « es » — domaine « hub » (COMPLETE-022) : mêmes clés que js/i18n/en/hub.js ; à FAIRE RELIRE par un locuteur natif. |
+| `legal.js` | Dictionnaire « es » — domaine « legal » (COMPLETE-022) : mêmes clés que js/i18n/en/legal.js ; à FAIRE RELIRE par un locuteur natif. |
+| `mechanics.js` | Dictionnaire « es » — domaine « mechanics » (COMPLETE-022) : mêmes clés que js/i18n/en/mechanics.js ; à FAIRE RELIRE par un locuteur natif. |
+| `online.js` | Dictionnaire « es » — domaine « online » (COMPLETE-022) : mêmes clés que js/i18n/en/online.js ; à FAIRE RELIRE par un locuteur natif. |
+| `pieces.js` | Dictionnaire « es » — domaine « pieces » (COMPLETE-022) : mêmes clés que js/i18n/en/pieces.js ; à FAIRE RELIRE par un locuteur natif. |
+| `race.js` | Dictionnaire « es » — domaine « race » (COMPLETE-022) : mêmes clés que js/i18n/en/race.js ; à FAIRE RELIRE par un locuteur natif. |
+| `shell.js` | Dictionnaire « es » — domaine « shell » (COMPLETE-022) : mêmes clés que js/i18n/en/shell.js ; à FAIRE RELIRE par un locuteur natif. |
+| `tracks.js` | Dictionnaire « es » — domaine « tracks » (COMPLETE-022) : mêmes clés que js/i18n/en/tracks.js ; à FAIRE RELIRE par un locuteur natif. |
 
 ## `js/inspector/`
 
