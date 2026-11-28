@@ -512,8 +512,6 @@ export default {
   // ---- recette de stabilisation, REC-007 à REC-010 (textes restés en français)
   '{n:w} km': '{n} km',                                  // (la virgule décimale devient un point en anglais : js/i18n.js, REC-010)
   '≈ {n:w} km': '≈ {n} km',
-  '{n:w} km': '{n} km',                                  // (la virgule décimale devient un point en anglais : js/i18n.js, REC-010)
-  '≈ {n:w} km': '≈ {n} km',
   'nouveau': 'new',
   'code joueur, import, export': 'player code, import, export',
   'Échap / P': 'Esc / P',

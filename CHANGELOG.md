@@ -6,6 +6,26 @@ multijoueurs y sont liés. Une version qui change `PHYS_VER` impose de **redépl
 
 *Les nombres des sections anciennes (portées en cases, vitesses de saut…) sont ceux du monde de leur époque ; le monde est passé de cases de 24 m à 32 m en 0.9.11.*
 
+## Bêta 0.31.2 — les 16 constats P3 de la recette de stabilisation (REC-002 à REC-014, REC-016 à REC-018)
+
+**`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucune physique, aucun circuit, aucune clé touchés ; aucune base touchée ; `submit-score` non modifiée. Chaque constat a été reproduit dans Chromium (téléphone simulé 844 × 390 et 390 × 844, français, anglais, espagnol) AVANT correction ; chaque test ajouté échoue sur la 0.31.1 et passe ici (`tools/test-browser-recette-p3.mjs`, `tools/test-reglages-onglets.mjs`, `tools/test-i18n.mjs`, `tools/test-coach.mjs`, `tools/test-quota-sauvegardes.mjs`).
+
+- **REC-002** — accueil, téléphone en paysage : la carte est centrée par `margin: auto` au lieu de `align-items: center` (centrer en flex rendait son haut, et le sélecteur de langue, inatteignables quand la carte dépasse l'écran).
+- **REC-003** — fiche de circuit en paysage : la carte (qui prenait tout l'écran, son glisser étant réservé à la carte) et la colonne « classement, records » passent côte à côte ; un glisser sur la colonne de droite fait défiler.
+- **REC-004** — replay et Theater : les boutons de conduite tactiles sont masqués (`body:has(#replay-bar:not(.hidden))`).
+- **REC-005** — arrivée chargée en paysage : les deux rangées de boutons forment un bloc collant en bas du panneau (`.fin-actions`), toujours dans l'écran ; les détails défilent derrière.
+- **REC-006** — Échap ferme une fenêtre dont un champ de texte a le focus (« Importer un circuit », salons) : `js/input.js` laisse passer Échap dans le seul contexte « fenêtre » ; dans l'éditeur, Échap tapé dans un champ ne quitte toujours pas l'éditeur.
+- **REC-007 à REC-009** — anglais et espagnol : le point final retiré par le code avant le point du modèle empêchait de traduire les erreurs réseau (`{x:t}` retente avec le point) ; les textes décorés (emoji, ✓, +) et les listes à points médians sont traduits élément par élément (repli de `translate`, jamais compté comme « couvert ») ; le modèle `{n} jour` n'avale plus « Terminer 10 mutations du jour » ; nouvelles entrées : tutoriel tactile, messages de pose et de prolongation de l'éditeur, « 🌐 Publier », « Nouveau circuit ? », aide, nom par défaut « Mon circuit » dans les phrases, toasts d'erreur de course, « (toi) », manches, « non vérifié »…
+- **REC-010** — formats selon la langue : en anglais la virgule décimale devient un point dans les valeurs captées (« 2,9 km » → « 2.9 km ») et les dates du défi du jour s'écrivent « 25 Nov 2026 » ; le français et l'espagnol ne changent pas.
+- **REC-011** — deux onglets : `saveSettings` n'écrit que les réglages que CET onglet a changés (base de comparaison), reprend ceux de l'autre, et l'évènement `storage` les applique (volumes, commandes, qualité, accessibilité), comme le profil en phase 11.
+- **REC-012** — portrait : l'invite « Tourne ton téléphone » porte un bouton « Retour au menu » (course et éditeur, qui enregistre à la sortie). Conservé : après rotation, la course reste en pause (le joueur n'est pas lancé sans y être prêt).
+- **REC-013** — cibles tactiles d'au moins 32 px (sélecteur de langue, liens du pied de menu et de l'accueil, cases 24 px dans un libellé de 32 px, curseurs, pastilles de la fiche, boutons 🏆 de la carrière, listes déroulantes).
+- **REC-014** — mini-carte descendue en paysage (la pastille des checkpoints passait dessous), pastille de record masquée au replay et au Theater, bouton plein écran masqué sur la pastille « REPLAY », plus de toast « Niveau N ! » sur le panneau d'arrivée (la ligne d'expérience le dit, annoncée aux lecteurs d'écran), conseil « vitesse maxi 236 km/h contre 236 » remplacé quand les vitesses sont égales.
+- **REC-016** — `account.cloudNotLoaded` : quand la progression du compte ne tient pas sur l'appareil, un bandeau permanent « Ta progression en ligne n'a pas pu être chargée… » avec « Réessayer » et des pièces affichées « ◆ — » remplacent le profil vide présenté comme à jour ; ils disparaissent à la synchronisation suivante réussie.
+- **REC-017** — la bannière d'objectif passe à la ligne (largeur bornée, laisse la place de la mini-carte à gauche comme à droite).
+- **REC-018** — décision : le tiroir de pièces CONTINUE de se refermer après le choix d'une pièce (test « rangement 0.12 sur téléphone » inchangé : la vue reste dégagée) ; ce qui manquait, c'étaient les gestes de pose, enfermés dans le tiroir : « Pivoter », « Miroir » et « Prolonger » sont aussi dans une barre `ed-quick`, tiroir fermé.
+- **Limites** — à essayer sur un vrai téléphone : le glisser du doigt sur la fiche en paysage, la hauteur de la barre d'actions de l'arrivée sous la barre d'adresse du navigateur, les cibles de 32 px au doigt, la barre de gestes de l'éditeur, l'invite en portrait avec un vrai changement d'orientation.
+
 ## Bêta 0.31.1 — `main` de nouveau verte : doublon de la fin de carrière retiré, « Rétablir » de l'éditeur après un essai (REC-001), test multijoueur fiable
 
 **`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucune physique, aucun circuit, aucune clé, aucune base touchés ; `submit-score` non modifiée.
