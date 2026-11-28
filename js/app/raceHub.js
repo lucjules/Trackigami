@@ -101,6 +101,10 @@ export const raceHubMethods = {
       const b = document.createElement('button');
       b.className = 'btn small hub-follow'; b.type = 'button'; b.textContent = '➕ Suivre';
       $('hub-sub').append(' ', b);
+      const card = document.createElement('button');
+      card.className = 'btn small hub-card'; card.type = 'button'; card.textContent = '👤 Fiche';
+      card.onclick = () => { this.audio.click(); this.openPlayerCard(d.authorId); };
+      $('hub-sub').append(' ', card);
       online.myFollows().then((set) => { if (set.has(d.authorId)) { b.textContent = '✓ Suivi'; b.classList.add('on'); } }).catch(() => { b.remove(); });
       b.onclick = async () => {
         this.audio.click();

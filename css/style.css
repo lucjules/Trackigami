@@ -2022,3 +2022,15 @@ body.ov-open .minimap { opacity: 0.4; }
 @media (prefers-reduced-motion: reduce) { .career-end .ce-credits li { animation: none; opacity: 1; } }
 body.reduce-motion .career-end .ce-credits li { animation: none; opacity: 1; }
 .career-end-btn { margin-top: 8px; }
+
+/* Fiche publique d'un joueur (COMPLETE-023, js/app/playerCard.js) */
+.lb-card { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; }
+.lb-card:focus-visible { outline: 2px solid #7fe9ff; outline-offset: 2px; border-radius: 4px; }
+.pcard h4 { margin: 12px 0 4px; }
+.pcard-name { margin: 0 0 2px; }
+.pcard-medals { list-style: none; margin: 0; padding: 0; display: flex; gap: 14px; flex-wrap: wrap; }
+.pcard-medals li { display: inline-flex; align-items: center; gap: 6px; font-size: 1.1em; }
+.pcard-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pcard-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.05); }
+ol.pcard-list li { grid-template-columns: 3em minmax(0, 1fr) auto; }
+.pcard-track { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
