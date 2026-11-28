@@ -432,8 +432,12 @@ kbd {
   border-radius: 10px;
   opacity: 0;
   transition: opacity 0.25s;
-  white-space: nowrap;
+  /* REC-017 : une bannière longue (objectif d'une leçon) passe à la ligne au lieu de dépasser l'écran, et laisse la place de la mini-carte à gauche comme à droite (symétrique : elle reste centrée). */
+  width: max-content;
+  max-width: calc((100% - 2 * var(--msg-gutter, 192px)) / var(--ui-scale, 1));
+  text-align: center;
 }
+@media (max-height: 520px) { .hud-msg { --msg-gutter: 142px; font-size: 18px; } }
 .hud-msg.on { opacity: 1; }
 /* Rappel d'une mécanique (COMPLETE-007) : plus petit et plus discret que les messages de course ; il passe à la ligne sur un petit écran. */
 .hud-msg.hint { top: auto; bottom: 22%; font-size: 15px; font-weight: 600; font-style: normal; background: rgba(20, 12, 44, 0.5); max-width: min(560px, 86vw); white-space: normal; text-align: center; }

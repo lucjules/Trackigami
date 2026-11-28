@@ -172,6 +172,28 @@ try {
       await ctx.close();
     });
   }
+
+  // ───────────── REC-017 (et le volet « bannière / mini-carte » de REC-014) : la bannière d'objectif d'une leçon tient dans l'écran et ne passe pas sous la mini-carte ─────────────
+  for (const lang of ['fr', 'en']) for (const kind of ['land', 'kb']) {
+    await test(`REC-017 bannière d'objectif de la leçon 1, ${kind} ${lang} : dans l'écran, hors mini-carte`, async () => {
+      const { ctx, page } = await open(kind, lang, { enter: true });
+      await page.evaluate(() => window.copytrack.quality.apply('ultrapotato'));
+      await page.evaluate(() => window.copytrack.playLesson(0));
+      await page.waitForFunction(() => window.copytrack.session && window.copytrack.session.state === 'racing', null, { timeout: 30000, polling: 100 });
+      // La bannière est celle de la course ; on la force à rester affichée (l'état mesuré est celui du texte le plus long de la leçon).
+      const m = await page.evaluate(() => {
+        const A = window.copytrack, e = document.getElementById('hud-msg');
+        const tip = A.session.opts.academy.tip;
+        A.ui.hud.message(tip, 600, 5);
+        const r = e.getBoundingClientRect(), mm = document.querySelector('.minimap').getBoundingClientRect();
+        return { text: e.textContent.slice(0, 40), cls: e.className, left: r.left, right: r.right, top: r.top, bottom: r.bottom, vw: window.innerWidth, mm: { l: mm.left, r: mm.right, t: mm.top, b: mm.bottom }, hidden: getComputedStyle(document.querySelector('.minimap')).display === 'none' };
+      });
+      assert.ok(m.left >= 0 && m.right <= m.vw, `la bannière (${Math.round(m.left)} → ${Math.round(m.right)}) sort de l'écran (${m.vw}) : ${JSON.stringify(m)}`);
+      const overlap = !m.hidden && m.left < m.mm.r && m.right > m.mm.l && m.top < m.mm.b && m.bottom > m.mm.t;
+      assert.ok(!overlap, `la bannière passe sous la mini-carte : ${JSON.stringify(m)}`);
+      await ctx.close();
+    });
+  }
 } finally {
   await browser.close(); server.kill();
   console.log(failures ? `\n${failures} échec(s)` : '\nrecette P3 : tout est vert');
