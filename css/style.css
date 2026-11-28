@@ -754,10 +754,20 @@ body.touch kbd { display: none; }
 @keyframes speedfx-spin { to { transform: rotate(1.2deg); } }
 @media (prefers-reduced-motion: reduce) { #speedfx { animation: none; } }
 /* Transitions des écrans et des fenêtres (E22), coupées quand les animations sont réduites (a11y.js : réglage ou prefers-reduced-motion). */
-@keyframes screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes panel-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
-.screen:not(.hidden) { animation: screen-in 0.18s ease-out; }
-#modal:not(.hidden) .modal-panel { animation: panel-in 0.16s ease-out; }
+/* Signature « pliage » (COMPLETE-021) : un écran s'ouvre en FACETTES, comme une feuille qui se déplie du haut vers le bas (bord bas en zigzag qui descend). Huit points à chaque étape :
+   les formes s'interpolent. Visuel seulement ; coupé par la règle « animations réduites » plus bas (durée quasi nulle : l'écran apparaît d'un coup). */
+@keyframes screen-fold {
+  from { opacity: 0.35; clip-path: polygon(0 0, 34% 0, 67% 0, 100% 0, 100% 3%, 67% 9%, 34% 2%, 0 7%); }
+  55%  { opacity: 1; clip-path: polygon(0 0, 34% 0, 67% 0, 100% 0, 100% 62%, 67% 84%, 34% 55%, 0 74%); }
+  to   { opacity: 1; clip-path: polygon(0 0, 34% 0, 67% 0, 100% 0, 100% 100%, 67% 100%, 34% 100%, 0 100%); }
+}
+@keyframes panel-fold {
+  from { opacity: 0.4; clip-path: polygon(0 0, 50% 0, 100% 0, 100% 6%, 50% 12%, 0 4%); }
+  60%  { opacity: 1; clip-path: polygon(0 0, 50% 0, 100% 0, 100% 70%, 50% 92%, 0 78%); }
+  to   { opacity: 1; clip-path: polygon(0 0, 50% 0, 100% 0, 100% 100%, 50% 100%, 0 100%); }
+}
+.screen:not(.hidden) { animation: screen-fold 0.3s ease-out; }
+#modal:not(.hidden) .modal-panel { animation: panel-fold 0.24s ease-out; }
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
 
 #fps { position: fixed; left: calc(10px + env(safe-area-inset-left)); bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 60; font: 600 12px/1 ui-monospace, monospace; color: #b8ffcf; background: rgba(10, 8, 24, 0.6); padding: 4px 6px; border-radius: 6px; pointer-events: none; }

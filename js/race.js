@@ -4,6 +4,7 @@ import { DT } from './constants.js';
 import { CamFlip } from './camflip.js';
 import { MSG } from './hudMessages.js';
 import { MiniMap } from './ui/miniMap.js';
+import { foldAllowed } from './fold.js';
 import { SEND_EVERY_STEPS, F_FINISHED } from './net/snapshot.js';
 import { ProgressTracker, gridSpawn } from './net/progress.js';
 import { speedLines, slipstream, rumbleLevels, PassTracker } from './feel.js';
@@ -185,6 +186,10 @@ export class RaceSession {
     this.camPos.set(sp.x + Math.sin(sp.yaw) * 12, sp.y + 5, sp.z + Math.cos(sp.yaw) * 12);
     this._camCut();
     this.state = this.demo || this.replay ? 'racing' : 'countdown';
+    // Signature « pliage » (COMPLETE-021, js/fold.js) : le circuit se déplie pendant le décompte (1,5 s au plus, le décompte dure 1,65 s). Solo seulement (le départ commun du multijoueur
+    // tient à l'heure de l'hôte), jamais avec les animations réduites ; visuel seulement : la voiture, la physique et l'enregistrement ne le voient pas.
+    if (this.state === 'countdown' && !this.multi && foldAllowed(app.motionOff)) this.view.foldIn({ x: sp.x, z: sp.z });
+    else if (this.view.folding) this.view.updateFold(1e6);
     this.recorder = new InputRecorder();
     this.tick = 0;          // pas de course depuis le départ (ne recule jamais, contrairement au chrono)
     this._pendingRespawn = false;
@@ -569,6 +574,7 @@ export class RaceSession {
     const app = this.app;
     const p = this.phys;
     if (this.sim.lgc) this._logicSync();
+    if (this.view.folding) this.view.updateFold(dt);      // dépliage du circuit au départ (COMPLETE-021) : visuel, jamais lu par la physique
     // Obstacles et pièces mobiles : même temps que la physique (chrono), interpolé.
     if (this.state === 'racing') this.obsT = Math.max(0, (this.logic.steps - 1 + alpha) * DT);
     else if (this.state === 'finished') this.obsT = (this.obsT || 0) + dt;
