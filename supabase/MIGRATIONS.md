@@ -63,6 +63,20 @@ Ne jamais lancer 6 avant 3 et 5. Les étapes 2 et 6 sont **relançables sans dan
 
 Puis, **dans l'ordre**, les étapes **16** (`etape16-durcissement.sql`, droits : voir « Audit 0.9.59 »), **17**, **18**, **19**, **20**, **21**, **22** et **23** (une section chacune ci-dessous, de la plus récente à la plus ancienne) : chacune est relançable et ne supprime aucune donnée en s'appliquant ; la 17 suppose les étapes 1 à 15 (la 16 recommandée), la 18 les étapes 1 à 17, la 19 la 18, la 20 les étapes 1 à 19, la 21 les étapes 1 à 20, la 22 les étapes 1 à 21 et la 23 les étapes 1 à 22. En tout, `supabase/` contient 25 fichiers `etape*.sql` : les étapes 1 à 23, plus `etape15b-publication-verifiee.sql` et `etape15-retour.sql` (retour arrière de l'étape 15).
 
+### Étape 24 (fiche publique d'un joueur, 0.30.0, COMPLETE-023) : `etape24-fiche-joueur.sql`
+
+**À appliquer À LA MAIN par le propriétaire du projet** (SQL Editor) : **rien n'a été exécuté sur la production** par l'auteur de ce dépôt ; elle n'est donc **pas** « appliquée » tant que le propriétaire n'a pas lancé `verify-prod.sql` ET lu sa ligne « étape 24 ». Sans elle, le jeu reste complet : l'écran « Fiche du joueur » dit que le serveur n'est pas encore à jour.
+
+**Contenu** : une seule fonction, `player_card(pid uuid, pv int)`, qui ne crée et ne modifie **rien** (aucune table, aucune colonne). `security definer`, `search_path` fixé, appelable **sans session** (lecture publique, aucun joueur anonyme créé), jamais ouverte à `public`. Elle renvoie, pour un joueur, des **données déjà publiques** : pseudo, titre, date d'inscription, **nombre** d'abonnés (jamais leur liste), 24 circuits publiés non masqués au plus, 120 temps officiels au plus (clés `b-…` sans variante, duel ni saison : le jeu en tire les médailles), 10 records notables au plus (place calculée comme le classement). **Jamais** : commandes, fantômes, temps intermédiaires, amorces, amis, compte, modération. Joueur inconnu : `null`.
+
+| Contrôle | Résultat attendu |
+|---|---|
+| `verify-prod.sql`, ligne « étape 24 » | `MANQUE` avant, `ok` après |
+| `verify-prod.sql`, « fonctions appelables SANS session hors liste » | `ok` (`player_card` est dans la liste attendue) |
+| `select public.player_card('<id d'un joueur>', 39)` (SQL Editor) | un objet `{name, title, since, followers, tracks, official, records}` |
+
+**Retour arrière** (aucune donnée n'est touchée) : `drop function public.player_card(uuid, int);` : le jeu dit alors que le serveur n'est pas à jour.
+
 ### 0.24.0 (chapitre d'une traite, COMPLETE-014) : AUCUNE étape SQL, mais la fonction `submit-score` est À REDÉPLOYER
 
 Nouvelle action `submit-chain` (contrat : `docs/CHAPITRE-D-UNE-TRAITE.md`). Elle écrit par `submit_best` **inchangée** dans `scores` (clé `ch-…` ≤ 80 caractères, temps < 3 600 s, commandes ≤ 400 000 caractères, 6 temps intermédiaires : tout tient déjà dans les contraintes de la table) et compte sa cadence par `rate_check` (étape 15) sous le nom `chain` : aucune table, colonne, fonction ni droit à ajouter. **Seul le redéploiement de la fonction** (`npm run build:function` déjà fait dans le dépôt ; le workflow de déploiement, puis `node tools/check-deployed.mjs`) est nécessaire ; tant qu'il n'est pas fait, l'ancienne fonction répond « Action inconnue. » et le jeu le dit (« le serveur n'accepte pas encore les enchaînements ») en gardant le record sur l'appareil. Retour arrière : redéployer la fonction précédente ; les lignes `ch-…` déjà écrites restent inertes (aucune autre fonction ne les lit autrement qu'un classement).

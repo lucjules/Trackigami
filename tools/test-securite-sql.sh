@@ -43,6 +43,7 @@ if [ -z "${AVANT:-}" ]; then $P -d $DB -f supabase/etape21-recuperation.sql >/de
 
 if [ -z "${AVANT:-}" ]; then $P -d $DB -f supabase/etape22-moderation.sql >/dev/null; $P -d $DB -f supabase/etape22-moderation.sql >/dev/null; fi          # (0.22.0) relançable : la modération (COMPLETE-004) ; ses attaques sont dans test-etape22-sql.sh, ses droits sont revérifiés ici
 if [ -z "${AVANT:-}" ]; then $P -d $DB -f supabase/etape23-amorces.sql >/dev/null; $P -d $DB -f supabase/etape23-amorces.sql >/dev/null; fi          # (0.23.0) relançable : amorces officielles, rival juste devant, boîte de réception (COMPLETE-010, 015) ; ses essais sont dans test-etape23-sql.sh, ses droits sont revérifiés ici
+if [ -z "${AVANT:-}" ]; then $P -d $DB -f supabase/etape24-fiche-joueur.sql >/dev/null; $P -d $DB -f supabase/etape24-fiche-joueur.sql >/dev/null; fi          # (0.30.0) relançable : fiche publique d'un joueur (COMPLETE-023) ; ses essais sont dans test-etape24-sql.sh, ses droits sont revérifiés ici
 
 # verify-prod.sql (lecture seule) sur la base COMPLÈTE (étapes 1 à 17), avant tout objet d'essai : aucune ligne MANQUE ni ÉCART (ses lignes « étape 17 », « étape 16 » et « RLS partout »).
 VP="$($P -d $DB -At -F'|' -f supabase/verify-prod.sql)"
@@ -55,6 +56,7 @@ if [ -z "${AVANT:-}" ]; then
   [ "$(echo "$VP" | grep -c 'étape 21')" -ge 4 ] || { echo "  FAIL verify-prod.sql ne contient pas les lignes de l'étape 21"; VPFAIL=1; }
   [ "$(echo "$VP" | grep -c 'étape 22')" -ge 5 ] || { echo "  FAIL verify-prod.sql ne contient pas les lignes de l'étape 22"; VPFAIL=1; }
   [ "$(echo "$VP" | grep -c 'étape 23')" -ge 4 ] || { echo "  FAIL verify-prod.sql ne contient pas les lignes de l'étape 23"; VPFAIL=1; }
+  [ "$(echo "$VP" | grep -c 'étape 24')" -ge 1 ] || { echo "  FAIL verify-prod.sql ne contient pas la ligne de l'étape 24"; VPFAIL=1; }
   [ "$(echo "$VP" | grep -c 'lisibilité (TECH-021)')" -ge 6 ] || { echo "  FAIL verify-prod.sql ne contient pas les six lignes de lisibilité des colonnes (TECH-021)"; VPFAIL=1; }
 else VPFAIL=0; fi
 
@@ -153,7 +155,7 @@ select public.chk('A8 fonctions RÉSERVÉES au serveur (clé de service) : refus
   and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))));
 select public.chk('A9 fonctions appelables SANS session (anon) : seulement la liste attendue (lectures publiques, inscription, statistiques)', (
   select string_agg(p.proname, ',' order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype and has_function_privilege('anon', p.oid, 'execute') and p.proname not in ('as_user', 'chk', 'rows_of', 'denied'))
-  = 'current_season,elo,follower_count,get_ghost,health_report,log_errors,log_runs,modes_list,my_season,playlists_list,random_track,recommended_tracks,rival_ahead,season_bounds,season_clock,season_points,season_standings,sector_board,submit_feedback,track_comments_list,track_stats,trending_tracks,username_available');
+  = 'current_season,elo,follower_count,get_ghost,health_report,log_errors,log_runs,modes_list,my_season,player_card,playlists_list,random_track,recommended_tracks,rival_ahead,season_bounds,season_clock,season_points,season_standings,sector_board,submit_feedback,track_comments_list,track_stats,trending_tracks,username_available');
 select public.chk('A10 toute fonction « security definer » fixe son search_path (pas de détournement par un schéma de l''appelant)', not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef and p.proname not in ('as_user', 'chk')
   and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')));
 select public.chk('A11 aucune fonction de public n''est exécutable par PUBLIC si elle écrit pour le serveur seulement', not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('submit_best', 'publish_track', 'rate_check', 'competition_open')
