@@ -218,6 +218,44 @@ try {
       await ctx.close();
     });
   }
+
+  // ───────────── REC-018 : éditeur sur téléphone en paysage : poser plusieurs pièces à la suite sans rouvrir le tiroir ─────────────
+  // Décision : le tiroir CONTINUE de se refermer après le choix d'une pièce (test « rangement 0.12 sur téléphone » de test-browser-editeur.mjs, inchangé : la vue reste dégagée) ;
+  // ce qui manquait, c'était les gestes de pose (Prolonger, Pivoter, Miroir), enfermés dans le tiroir : ils sont maintenant aussi dans une barre « ed-quick », tiroir fermé.
+  for (const lang of ['fr', 'en']) {
+    await test(`REC-018 éditeur tactile land ${lang} : « Prolonger » sous la main, tiroir fermé, trois poses de suite`, async () => {
+      const { ctx, page } = await open('land', lang, { enter: true });
+      await page.evaluate(async () => {
+        const { scriptTrack } = await import('/js/track.js');
+        window.copytrack.settings.edGuided = false; window.copytrack.saveSettings();
+        await window.copytrack.openEditor({ code: scriptTrack('Essai', 'start', { l: 8 }).encode(), name: 'Essai' });
+      });
+      await page.waitForFunction(() => window.copytrack.session && window.copytrack.session.kind === 'editor', null, { timeout: 30000, polling: 100 });
+      await page.evaluate(() => { window.copytrack.ui.closeModal(); });
+      await sleep(500);
+      const drawerOpen = () => page.evaluate(() => document.getElementById('editor').classList.contains('drawer-open'));
+      const tiles = () => page.evaluate(() => window.copytrack.session.track.tiles.length);
+      const tap = async (sel) => { await page.locator(sel).first().tap({ timeout: 8000 }); };
+      await tap('#ed-tools [data-tool="pieces"]'); await sleep(300);
+      assert.equal(await drawerOpen(), true, 'le tiroir s’ouvre depuis le rail');
+      await tap('#ed-palette .lib-tile[data-fam="straight"]'); await sleep(400);
+      assert.equal(await drawerOpen(), false, 'le tiroir se referme après le choix d’une pièce (comportement conservé)');
+      const q = await page.evaluate(() => { const b = document.querySelector('#ed-quick [data-qact="extend"]'), r = b.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { visible: b.checkVisibility(), reachable: b === top, inScreen: r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth, text: b.textContent }; });
+      assert.ok(q.visible && q.reachable && q.inScreen, 'le bouton Prolonger est affiché, atteignable et dans l’écran, tiroir fermé : ' + JSON.stringify(q));
+      assert.equal(q.text, lang === 'en' ? '➜ Extend' : '➜ Prolonger', 'libellé traduit');
+      const n0 = await tiles();
+      for (let k = 1; k <= 3; k++) {
+        await tap('#ed-quick [data-qact="extend"]');
+        await page.waitForFunction(([b, k]) => window.copytrack.session.track.tiles.length >= b + k, [n0, k], { timeout: 8000, polling: 50 });
+      }
+      assert.equal(await drawerOpen(), false, 'le tiroir est resté fermé pendant les trois poses');
+      assert.equal(await tiles(), n0 + 3, 'trois pièces posées');
+      // La barre disparaît quand le tiroir est ouvert (les mêmes gestes y sont), et hors de l'outil « Pistes ».
+      await tap('#ed-tools [data-tool="pieces"]'); await sleep(300);
+      assert.equal(await page.evaluate(() => document.querySelector('#ed-quick').checkVisibility()), false, 'barre masquée tiroir ouvert');
+      await ctx.close();
+    });
+  }
 } finally {
   await browser.close(); server.kill();
   console.log(failures ? `\n${failures} échec(s)` : '\nrecette P3 : tout est vert');

@@ -1875,6 +1875,7 @@ body.hud-editing > section, body.hud-editing #touch { display: none !important; 
   #editor.ed12 .ed-hint { display: none; }
 }
 
+#editor.ed12 .ed-quick { display: none; }      /* (REC-018 : seulement sur téléphone, plus bas) */
 /* Téléphone, petite tablette : le panneau de l'outil est un TIROIR qui s'ouvre depuis le rail (toucher l'outil actif) et se referme après un choix ;
    la colonne Vue se replie derrière « 👁 Vue ». */
 @media (max-width: 760px), (max-height: 520px) {
@@ -1896,6 +1897,11 @@ body.hud-editing > section, body.hud-editing #touch { display: none !important; 
   #editor.ed12 .ed-hint span { pointer-events: auto; cursor: pointer; }
   #editor.ed12 .ed-hint .txt { display: none; }
   #editor.ed12 .ed-selbar .btn { padding: 4px 7px; font-size: 12px; }
+  /* REC-018 : gestes de pose (Pivoter, Miroir, Prolonger) toujours sous la main, tiroir fermé. */
+  #editor.ed12 .ed-quick { position: absolute; left: calc(var(--ed-rail-w) + 8px); bottom: calc(44px + env(safe-area-inset-bottom)); z-index: 3; display: flex; gap: 6px; }
+  #editor.ed12 .ed-quick.off, #editor.ed12.drawer-open .ed-quick { display: none; }
+  #editor.ed12 .ed-quick .btn { min-height: 40px; padding: 6px 12px; font-size: 13px; background: rgba(14, 10, 30, 0.82); }
+  #editor.ed12 .ed-quick .btn[hidden] { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #editor.ed12 .ed-palette { transition: none; } }
 body.reduce-motion #editor.ed12 .ed-palette { transition: none; }

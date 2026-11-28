@@ -467,6 +467,10 @@ export const paletteMethods = {
     panel.appendChild(set);
     set.querySelector('#ed-pset-opts').appendChild(this._optionsPanel());
     const acts = set.querySelector('#ed-pset-acts');
+    // REC-018 : sur téléphone le tiroir se referme après le choix d'une pièce (la vue reste dégagée) et ces trois gestes sont dans le tiroir : une copie vit dans
+    // la barre « ed-quick », visible tiroir fermé, pour poser plusieurs pièces à la suite sans rouvrir le tiroir à chaque fois (data-qact, pas data-pact : un seul jeu « pact » dans le panneau).
+    const quick = document.getElementById('ed-quick');
+    if (quick) quick.innerHTML = '';
     for (const [id, label, title, fn] of [
       ['rot', '⟳ Pivoter', 'Pivoter la pièce d’un quart de tour (R ; Maj + R : sens inverse)', () => this.rotate(1)],
       ['mirror', '⇋ Miroir', 'Version gauche / droite de la pièce (M)', () => this.mirror()],
@@ -476,6 +480,12 @@ export const paletteMethods = {
       b.className = 'btn small'; b.type = 'button'; b.dataset.pact = id; b.textContent = label; b.title = title;
       b.addEventListener('click', () => { fn(); this.app.audio.click(); });
       acts.appendChild(b);
+      if (quick) {
+        const q = document.createElement('button');
+        q.className = 'btn small'; q.type = 'button'; q.dataset.qact = id; q.textContent = label; q.title = title;
+        q.addEventListener('click', () => { fn(); this.app.audio.click(); });
+        quick.appendChild(q);
+      }
     }
     // 0.13.1 : les réglages se replient d'un clic sur leur titre (ils restent collés en bas de la palette et en cachaient le bas) ; choix gardé.
     const head = set.querySelector('.pset-head');
@@ -612,6 +622,8 @@ export const paletteMethods = {
     this._syncOrientation(base);
     const mir = set.querySelector('[data-pact="mirror"]');
     if (mir) mir.hidden = !(MIRROR_TYPES[base] || (this.opts && this.opts.o));
+    const qm = document.querySelector('#ed-quick [data-qact="mirror"]');
+    if (qm) qm.hidden = !!(mir && mir.hidden);
   },
 
   // ---- Orientation de la pièce choisie (0.12.1) : une liste à côté des caractéristiques (à l'endroit, à l'envers, mur gauche, mur droit, inclinée…), au lieu
@@ -997,6 +1009,8 @@ export const paletteMethods = {
     if (this.panels) for (const [id, p] of Object.entries(this.panels)) p.hidden = id !== mode;
     const palEl = document.getElementById('ed-palette');
     if (palEl) palEl.classList.toggle('compact', mode === 'select' || mode === 'inspect' || mode === 'erase');
+    const quickEl = document.getElementById('ed-quick');
+    if (quickEl) quickEl.classList.toggle('off', mode !== 'pieces');      // (les gestes ⟳ ⇋ ➜ ne servent qu'à l'outil « Pistes »)
     this._syncLibrary();
     this._syncOptions();
     document.querySelectorAll('#ed-palette .lib-grid.surf .lib-tile, #ed-deco-row .lib-tile').forEach((b) => b.classList.toggle('on', b.dataset.piece === base));
