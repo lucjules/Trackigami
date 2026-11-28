@@ -386,6 +386,39 @@ try {
     assert.equal(undo, n2 - 1, 'annuler remonte l\'historique d\'avant l\'essai (la décoration libre est retirée)');
     await ctx.close();
   });
+  // Recette REC-001 : au retour d'un essai, le pas courant de l'historique était écrasé par le PREMIER pas gardé (js/editor.js lisait this.history[0] après _restoreKeep) :
+  // « Rétablir » redonnait l'état de départ, et un second aller-retour ne retrouvait plus l'état quitté et jetait tout l'historique.
+  await test('REC-001 : Essai, retour, annuler ×3 puis rétablir ×3 : mêmes états que sans essai ; un second aller-retour garde tout l\'historique', async () => {
+    const { ctx, page } = await open(1280, 720);
+    await ed(page, (t) => window.copytrack.session.setTool(t), 'straight'); await press(page, 'KeyP', 3);
+    await ed(page, (t) => window.copytrack.session.setTool(t), 'finish'); await press(page, 'KeyP', 1);
+    const state = () => ed(page, () => { const E = window.copytrack.session; return { tiles: E.track.tiles.length, hist: E.history.length, hIndex: E.hIndex }; });
+    const undoRedo = () => ed(page, () => {
+      const E = window.copytrack.session, out = [];
+      for (let i = 0; i < 3; i++) { E.undo(); out.push(E.track.tiles.length); }
+      for (let i = 0; i < 3; i++) { E.redo(); out.push(E.track.tiles.length); }
+      return out;
+    });
+    const roundTrip = async () => {
+      await page.evaluate(() => window.copytrack.session.test());
+      await page.waitForFunction(() => window.copytrack.session && window.copytrack.session.kind !== 'editor' && window.copytrack.mode === 'race', null, { timeout: 30000, polling: 100 });
+      await page.waitForTimeout(1000);
+      await page.evaluate(() => window.copytrack.quitRace());
+      await page.waitForFunction(() => window.copytrack.session && window.copytrack.session.kind === 'editor', null, { timeout: 30000, polling: 100 });
+      await page.waitForTimeout(500);
+    };
+    const before = await state();
+    if (before.hist < 4) throw new Error('précondition : plusieurs pas d\'historique : ' + JSON.stringify(before));
+    const ref = await undoRedo();      // témoin, sans essai
+    assert.equal(ref[5], before.tiles, 'témoin : rétablir ×3 revient au circuit complet');
+    await roundTrip();
+    assert.deepEqual(await state(), before, 'retour d\'essai : même circuit, même historique, même pas courant');
+    assert.deepEqual(await undoRedo(), ref, 'annuler / rétablir après un essai = sans essai (avant : le dernier « rétablir » redonnait le premier état)');
+    await roundTrip();
+    assert.deepEqual(await state(), before, 'second aller-retour : l\'historique est gardé (avant : il était jeté)');
+    assert.deepEqual(await undoRedo(), ref);
+    await ctx.close();
+  });
   // Phase 8 (TECH-035) : l'inspecteur écrit par la normalisation du modèle ; un solide ne propose ni inclinaison ni roulis.
   await test('TECH-035 : inclinaison de 37,5° saisie dans l\'inspecteur, annuler / rétablir : le rétablissement est intact (pas de pas fantôme) ; un pilier n\'a ni inclinaison, ni roulis, ni « Retourner »', async () => {
     const { ctx, page } = await open(1280, 720);

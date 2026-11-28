@@ -6,6 +6,17 @@ multijoueurs y sont liés. Une version qui change `PHYS_VER` impose de **redépl
 
 *Les nombres des sections anciennes (portées en cases, vitesses de saut…) sont ceux du monde de leur époque ; le monde est passé de cases de 24 m à 32 m en 0.9.11.*
 
+## Bêta 0.31.1 — `main` de nouveau verte : doublon de la fin de carrière retiré, « Rétablir » de l'éditeur après un essai (REC-001), test multijoueur fiable
+
+**`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucune physique, aucun circuit, aucune clé, aucune base touchés ; `submit-score` non modifiée.
+
+Depuis la fusion #101, chaque fusion sur `main` échouait en CI, donc le workflow `déploiement` ne déployait plus rien. Trois causes :
+
+- **Fin de carrière en double (COMPLETE-013)** : le prompt a été traité deux fois (#107 puis #108) et les deux versions ont été fusionnées. Seule la seconde (`js/careerEnd.js`, `js/app/careerEnd.js`, branchée dans `main.js`) servait ; la première (`js/ending.js`, `js/app/ending.js`, `tools/test-browser-fin.mjs`) n'était plus importée mais définissait encore `_careerEndButton` (`test-contrats` en échec). Elle est retirée, avec ses règles CSS : la règle `.career-end { display: flex }` de la première version s'appliquait aussi au corps de la fenêtre de conclusion de la seconde. Le champ de profil `endSeen` de la première version n'est plus écrit ; sa règle de fusion reste (`js/progression.js`), pour ne rien perdre.
+- **REC-001 (P2, relevé par la recette de stabilisation, resté ouvert)** : au retour d'un essai ou d'une vérification, `js/editor.js` lisait l'instantané rouvert APRÈS `_restoreKeep`, qui venait de remplacer l'historique par celui gardé : le pas courant devenait le PREMIER pas gardé. « Rétablir » redonnait alors l'état de départ (1 pièce au lieu de 5), et un second aller-retour ne retrouvait plus l'état quitté et jetait tout l'historique. L'instantané est maintenant lu avant. Nouveau test Chromium (`test-browser-editeur`, « REC-001 ») : il échoue sur la 0.31.0 et passe ici ; la sonde `tools/recette/rec001.mjs` donne les mêmes états avec et sans essai dans ses quatre scénarios.
+- **Test multijoueur « l'hôte recharge sa page » (TECH-010, TECH-040) instable en CI** : la place n'est gardée que 20 s après la dernière mise à jour de sa mémoire (renouvelée toutes les 5 s). Mesuré ici : au retour d'Ana, la mémoire avait déjà 16,5 à 17,2 s ; sur la machine plus lente de la CI elle expirait, et Ana revenait avec un nouvel identifiant. Le test part maintenant juste après un renouvellement et laisse l'imposteur 4 s au lieu de 7 (sans le secret, la liaison reste « connecting » quelle que soit la durée) : 11,3 s au retour. Le jeu n'est pas modifié ; le message d'échec donne désormais l'âge de la mémoire.
+- **`test-submit-handler`, « Supabase qui ne répond JAMAIS »** : le délai d'abandon (< 3 s) se mesure depuis l'appel à la base qui pend, et non plus depuis le début de la requête, qui comprend le rejeu de la course (au-delà de 3 s sous la charge de `npm test` sur 4 cœurs : échec constaté une fois en local).
+
 ## Bêta 0.31.0 — direction par inclinaison du téléphone (COMPLETE-024)
 
 **`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucune physique, aucun circuit, aucune clé touchés ; `submit-score` non modifiée ; aucune base touchée (`npm run test:sql` non lancé : rien à tester).

@@ -377,13 +377,13 @@ test('Supabase injoignable (le réseau lève une erreur) : 503 + Retry-After, r�
 });
 test('Supabase qui ne répond JAMAIS : abandonné au délai (la fonction ne pend pas), 503 ; la même requête renvoyée ensuite est acceptée (idempotent)', async () => {
   const sb = fakeSupabase();
-  let hang = true;
-  const slow = (u, init) => (hang && String(u).includes('/rpc/submit_best') ? new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(new Error('annulé')))) : sb.fetch(u, init));
+  let hang = true, tHang = null;      // (le délai se mesure depuis l'appel qui pend : avant, il comptait aussi le rejeu de la course, qui dépasse 3 s sous la charge de npm test)
+  const slow = (u, init) => (hang && String(u).includes('/rpc/submit_best') ? new Promise((_, rej) => { tHang = Date.now(); init.signal.addEventListener('abort', () => rej(new Error('annulé'))); }) : sb.fetch(u, init));
   const h = createHandler({ supabaseUrl: 'https://x.supabase.co', serviceKey: 'cle', fetch: slow, log: () => {}, upstreamTimeoutMs: 80 });
   const keep = setTimeout(() => {}, 10_000);          // (AbortSignal.timeout ne retient pas la boucle d'événements : sous Node, sans ceci le processus s'arrêterait avant le délai)
-  const t0 = Date.now(), r = await h(request(good));
+  const r = await h(request(good));
   clearTimeout(keep);
-  assert.equal(r.status, 503); assert.ok(Date.now() - t0 < 3000, 'abandonné au délai');
+  assert.equal(r.status, 503); assert.ok(tHang !== null, 'la requête vers la base a bien été faite'); assert.ok(Date.now() - tHang < 3000, 'abandonné au délai');
   hang = false;
   const again = await h(request(good)), j = await again.json();
   assert.equal(again.status, 200); assert.equal(j.ok, true);
