@@ -726,6 +726,7 @@ body.touch .fs-btn { left: 50%; transform: translateX(-50%); }
 body.ov-open #touch, body.ov-open .hud-br, body.ov-open .hud-hint, body.ov-open #fs-btn { display: none !important; }
 /* REC-004 : en replay et au Theater on ne conduit pas : les boutons de conduite (⟲ ↺ ❚❚ ◀ ▶ ▼ ▲), recouverts par la barre du Theater, disparaissent. */
 body:has(#replay-bar:not(.hidden)) #touch { display: none !important; }
+body:has(#replay-bar:not(.hidden)) #fs-btn { display: none !important; }      /* REC-014 : le bouton plein écran recouvrait la pastille « REPLAY » */
 
 /* Téléphone en paysage : panneau d'arrivée compact. */
 @media (max-height: 520px) {
@@ -1998,7 +1999,7 @@ body.in-race #update-bar { display: none; }
 /* 0.15.0 : mini-carte en course (js/ui/miniMap.js) */
 .minimap { position: fixed; left: calc(12px + env(safe-area-inset-left)); top: 96px; width: 168px; height: 120px; border-radius: 10px; border: 1px solid var(--line); pointer-events: none; z-index: 4; }
 body.hud-no-minimap .minimap { display: none; }
-@media (max-height: 520px) { .minimap { width: 118px; height: 84px; top: 60px; } }
+@media (max-height: 520px) { .minimap { width: 118px; height: 84px; top: 82px; } }      /* (REC-014 : top 60 → 82 : la pastille des checkpoints, de 45 à 75 px, passait sous la mini-carte) */
 body.ov-open .minimap { opacity: 0.4; }
 
 /* ---------- 0.15.0 · Garage : onglets rangés en quatre familles (une rangée de familles, puis les onglets de la famille choisie) ---------- */
@@ -2052,3 +2053,19 @@ ol.pcard-list li { grid-template-columns: 3em minmax(0, 1fr) auto; }
 .tilt-live { position: relative; height: 10px; margin: 6px 0; border-radius: 6px; background: rgba(255,255,255,0.12); }
 .tilt-live::before { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: rgba(255,255,255,0.5); }
 .tilt-live i { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: #7fe9ff; border-radius: 6px; }
+
+/* ---------- REC-013 : cibles tactiles d'au moins 32 px sur écran tactile (avant : sélecteur de langue 24 px, liens du pied de menu 17 px, cases 20 px, curseurs 16 px, pastilles 27 px) ---------- */
+@media (pointer: coarse) {
+  .wl-lang button { min-height: 32px; padding: 3px 12px; }
+  #menu .menu-wiki { min-height: 32px; box-sizing: border-box; }
+  #menu .menu-legal button { min-height: 32px; padding: 6px 8px; }
+  .form input[type="checkbox"], input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; }
+  .board-btn { min-height: 32px !important; min-width: 40px; }
+  .link-btn { min-height: 32px; padding: 4px 6px; }
+  select { min-height: 32px; }
+  .wl-legal a { display: inline-block; min-height: 32px; line-height: 32px; padding: 0 4px; }      /* (Confidentialité · Mentions légales · Crédits : une rangée de liens, pas un lien dans une phrase) */
+  input[type="checkbox"], input[type="radio"] { flex-shrink: 0; }
+  label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: 32px; display: flex; align-items: center; gap: 8px; }
+  input[type="range"] { min-height: 32px; }
+  .hub-ghosts .chip, .hub-cats .chip { min-height: 32px; }
+}

@@ -414,6 +414,102 @@ try {
       await ctx.close();
     });
   }
+
+  // ───────────── REC-013 : cibles tactiles d'au moins 32 px (cases et curseurs compris) sur les écrans relevés ─────────────
+  // Cible = le contrôle, ou pour une case à cocher / un bouton radio son <label> (toucher le libellé la coche : WCAG 2.5.8 exige 24 px pour la case seule). Un lien au milieu d'une phrase est exempté (WCAG 2.5.8, « inline »).
+  const smallTargets = (page) => page.evaluate(() => {
+    const out = [];
+    const vis = (el) => el.checkVisibility && el.checkVisibility({ checkVisibilityCSS: true });
+    for (const el of document.querySelectorAll('button, a[href], input, select, summary, [role="button"], [role="tab"]')) {
+      if (!vis(el) || el.closest('#rotate-hint, #touch, .touch-hidden, #hud, .photo-bar')) continue;
+      let box = el.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const kind = el.type;
+      if ((kind === 'checkbox' || kind === 'radio') && el.closest('label')) {
+        if (box.width < 24 || box.height < 24) out.push(`${el.id || el.name} case ${Math.round(box.width)}×${Math.round(box.height)} (< 24)`);
+        box = el.closest('label').getBoundingClientRect();
+      }
+      if (el.tagName === 'A' && getComputedStyle(el).display === 'inline' && [...el.parentElement.childNodes].some((n) => n.nodeType === 3 && /\S{3}/.test(n.nodeValue))) continue;      // lien dans une phrase
+      if (box.width < 32 || box.height < 32) out.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/)[0] : ''} « ${(el.getAttribute('aria-label') || el.textContent || el.value || '').trim().slice(0, 22)} » ${Math.round(box.width)}×${Math.round(box.height)}`);
+    }
+    return [...new Set(out)];
+  });
+  for (const lang of ['fr', 'en']) for (const kind of ['land', 'port']) {
+    await test(`REC-013 cibles tactiles ${kind} ${lang} : accueil, menu, réglages, carrière, fiche de circuit`, async () => {
+      const { ctx, page } = await open(kind, lang);
+      const bad = {};
+      const check = async (where) => { const b = await smallTargets(page); if (b.length) bad[where] = b.slice(0, 6); };
+      for (const tab of ['guest', 'login', 'signup']) { await page.locator(`#welcome [data-wl="${tab}"]`).evaluate((el) => el.click()); await sleep(250); await check('accueil ' + tab); }
+      await page.locator('#welcome [data-wl="guest"]').evaluate((el) => el.click());
+      await enterMenu(page, 'Cibles');
+      await page.evaluate(() => window.copytrack.quality.apply('ultrapotato'));
+      await check('menu');
+      for (const scr of ['game', 'controls', 'access', 'saves']) { await page.evaluate((x) => window.copytrack.showScreen(x), scr); await sleep(350); await check('réglages ' + scr); }
+      await page.evaluate(() => window.copytrack.showScreen('menu'));
+      await openHub(page).catch(() => {});
+      await check('fiche de circuit');
+      await page.evaluate(() => window.copytrack.showScreen('tracks')); await sleep(900);
+      await check('carrière');
+      await ctx.close();
+      assert.deepEqual(bad, {}, 'cibles de moins de 32 px : ' + JSON.stringify(bad));
+    });
+  }
+
+  // ───────────── REC-014 : finitions (pastille et mini-carte, pastille de record au Theater, bouton plein écran sur « REPLAY », toast « Niveau N » sur l'arrivée) ─────────────
+  const finishWithBot = (page) => page.evaluate(async () => {
+    const A = window.copytrack, S = A.session;
+    const { Autopilot } = await import('/js/autopilot.js');
+    const bot = new Autopilot(S.track.path, { latLimit: 56 * 0.8 });
+    bot.reset(S.phys);
+    const real = A.input.drive;
+    A.input.drive = () => { if (S.state !== 'racing') return { steer: 0, throttle: false, brake: false, drift: false }; const c = bot.control(S.phys); return { steer: c.steer, throttle: !!c.throttle, brake: !!c.brake, drift: false }; };
+    let calls = 0;
+    while (S.state !== 'finished' && S.state !== 'idle' && calls < 4000 && A.session === S) { S.update(0.1, 1); calls++; if (calls % 40 === 0) await new Promise((r) => setTimeout(r, 0)); }
+    A.input.drive = real;
+    return S.state;
+  });
+  for (const lang of ['fr', 'en']) {
+    await test(`REC-014 HUD land ${lang} : la pastille des checkpoints ne passe pas sous la mini-carte`, async () => {
+      const { ctx, page } = await open('land', lang, { enter: true });
+      await page.evaluate(() => window.copytrack.quality.apply('ultrapotato'));
+      await page.evaluate(() => window.copytrack.playBuiltin(0));
+      await page.waitForFunction(() => window.copytrack.session && window.copytrack.session.state === 'racing', null, { timeout: 30000, polling: 100 });
+      const r = await page.evaluate(() => {
+        const mm = document.querySelector('.minimap').getBoundingClientRect(), out = [];
+        for (const el of document.querySelectorAll('.hud-tl > *')) { if (!el.checkVisibility()) continue; const b = el.getBoundingClientRect(); if (b.left < mm.right && b.right > mm.left && b.top < mm.bottom && b.bottom > mm.top) out.push(`${el.id || el.className} ${Math.round(b.top)}–${Math.round(b.bottom)} sous la mini-carte (${Math.round(mm.top)}–${Math.round(mm.bottom)})`); }
+        return out;
+      });
+      assert.deepEqual(r, []);
+      await ctx.close();
+    });
+    await test(`REC-014 Theater land ${lang} : pas de « Pas encore de record » ni de bouton plein écran sur « REPLAY »`, async () => {
+      const { ctx, page } = await open('land', lang, { enter: true });
+      await page.evaluate(() => window.copytrack.quality.apply('ultrapotato'));
+      await page.evaluate((run) => { const A = window.copytrack, i = A.builtins.findIndex((b) => b.def.id === 'eclats'); A.openTheater({ track: A.builtins[i].track, main: { inputs: run.inputs, time: run.time, label: 'Essai' }, back: null }); }, RUN);
+      await page.waitForFunction(() => window.copytrack.session && window.copytrack.session._th, null, { timeout: 30000, polling: 100 });
+      await sleep(500);
+      const r = await page.evaluate(() => ({ best: document.getElementById('hud-best').checkVisibility(), fs: document.getElementById('fs-btn').checkVisibility(), bar: document.getElementById('replay-bar').checkVisibility() }));
+      assert.deepEqual(r, { best: false, fs: false, bar: true });
+      await page.evaluate(() => window.copytrack.endReplay()); await page.evaluate(() => window.copytrack.playBuiltin(0));
+      await page.waitForFunction(() => window.copytrack.session && window.copytrack.session.state === 'racing', null, { timeout: 30000, polling: 100 });
+      assert.equal(await page.evaluate(() => document.getElementById('hud-best').checkVisibility()), true, 'la pastille de record revient en course');
+      await ctx.close();
+    });
+    await test(`REC-014 arrivée ${lang} : le niveau gagné est dans le panneau (annoncé), sans toast qui le recouvre`, async () => {
+      const { ctx, page } = await open('land', lang, { enter: true, name: 'Niveau' });
+      await page.evaluate(() => window.copytrack.quality.apply('ultrapotato'));
+      await page.evaluate(() => window.copytrack.playBuiltin(0));
+      await page.waitForFunction(() => window.copytrack.session && window.copytrack.session.state === 'racing', null, { timeout: 30000, polling: 100 });
+      assert.equal(await finishWithBot(page), 'finished');
+      await page.waitForFunction(() => !document.getElementById('finish').classList.contains('hidden'), null, { timeout: 10000, polling: 100 });
+      await sleep(1200);
+      const r = await page.evaluate(() => ({ xp: document.getElementById('fin-xp').textContent, live: document.getElementById('fin-xp').getAttribute('aria-live'), toast: document.getElementById('toast').classList.contains('on') ? document.getElementById('toast').textContent : '' }));
+      assert.match(r.xp, /(Niveau|Level) 2/, 'le niveau 2 est dit dans le panneau : ' + r.xp);
+      assert.equal(r.live, 'polite');
+      assert.ok(!/(Niveau|Level) \d/.test(r.toast), 'aucun toast de niveau sur l’arrivée : ' + r.toast);
+      await ctx.close();
+    });
+  }
 } finally {
   await browser.close(); server.kill();
   console.log(failures ? `\n${failures} échec(s)` : '\nrecette P3 : tout est vert');

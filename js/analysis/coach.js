@@ -3,7 +3,7 @@
 // aucun conseil. Module pur, testé sous Node (tools/test-coach.mjs) ; le texte est en français (la clé de la traduction, comme partout).
 //
 //   coach(mine, ref, { count, minLoss }) -> [{ id, sector, s, loss, text, vars }]   du plus coûteux au moins coûteux
-//     id : 'respawn' | 'wall' | 'late-brake' | 'early-brake' | 'slow-corner' | 'air' | 'wide-line' | 'sector'
+//     id : 'respawn' | 'wall' | 'late-brake' | 'early-brake' | 'slow-corner' | 'air' | 'wide-line' | 'sector' | 'sector-same'
 //   mine, ref : RunTrace alignées (alignTrace) sur la MÊME référence. ref peut venir d'un fantôme en ligne (positions seules) : les conseils de
 //   freinage demandent les commandes des deux courses, les autres non.
 import { sectors } from './sectors.js';
@@ -22,7 +22,8 @@ export const COACH_TEXT = {
   'slow-corner': 'Secteur {k} : ta vitesse la plus basse est {v} km/h, la référence garde {vr} km/h ({loss} s perdues). Entre moins vite pour ressortir plus vite, ou glisse plus court.',
   air: 'Secteur {k} : {a} s en l’air contre {ar} s pour la référence ({loss} s perdues). Moins de vitesse au tremplin : on n’accélère pas en vol.',
   'wide-line': 'Secteur {k} : ta trajectoire s’écarte de {d} m en moyenne de celle de la référence ({loss} s perdues). Coupe plus près de la corde.',
-  sector: 'Secteur {k} : {loss} s perdues sans cause nette (vitesse maxi {v} km/h contre {vr}). Regarde ce passage dans le Replay Theater.',
+  sector: 'Secteur {k} : {loss} s perdues sans cause nette (vitesse maxi {v} km/h contre {vr} km/h). Regarde ce passage dans le Replay Theater.',
+  'sector-same': 'Secteur {k} : {loss} s perdues sans cause nette (ta vitesse maxi, {v} km/h, est celle de la référence). Regarde ce passage dans le Replay Theater.',      // (REC-014 : avant, « vitesse maxi 236 km/h contre 236 »)
 };
 
 const fill = (tpl, v) => tpl.replace(/\{(\w+)\}/g, (_, k) => (v[k] == null ? '' : String(v[k])));
@@ -83,7 +84,7 @@ export function coach(mine, ref, { count = 12, minLoss = 0.05 } = {}) {
     // 5. Trajectoire : l'écart moyen à la ligne de référence, comparé à celui de la référence elle-même.
     const off = meanOff(mine, s0, s1) - meanOff(ref, s0, s1);
     if (off > 3) tips.push({ id: 'wide-line', w: 1.2, vars: { ...base, d: r1(off) } });
-    if (!tips.length) tips.push({ id: 'sector', w: 0.5, vars: { ...base, v: Math.round(a.vmax * KMH), vr: Math.round(b.vmax * KMH) } });
+    if (!tips.length) tips.push({ id: Math.round(a.vmax * KMH) === Math.round(b.vmax * KMH) ? 'sector-same' : 'sector', w: 0.5, vars: { ...base, v: Math.round(a.vmax * KMH), vr: Math.round(b.vmax * KMH) } });
     tips.sort((x, y) => y.w - x.w);
     const t = tips[0];
     // Endroit à montrer : où l'écart grandit le plus vite dans le secteur.
