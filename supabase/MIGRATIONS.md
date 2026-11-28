@@ -16,6 +16,12 @@ Reste signalé par Supabase, voulu : fonctions `security definer` appelables (c'
 règle RLS (fermées à tous) ; à faire par l'éditeur : la protection contre les mots de passe divulgués.
 Les paragraphes historiques plus bas (« rien n'a été exécuté sur la production ») datent d'avant ce constat.
 
+**Constat du 28 novembre 2026** (lecture seule : `node tools/check-deployed.mjs` et liste du schéma exposé par PostgREST ; ne remplace PAS `verify-prod.sql`, ni les droits ni le contenu des tables n'ont été vérifiés ainsi) :
+- `submit-score` répond `PHYS_VER` 39 (le paragraphe « À faire » ci-dessous est donc fait), mais son **empreinte de build (`53a0c8d652005072`) n'est pas celle du dépôt** et elle n'annonce pas l'action `submit-chain` (0.24.0, COMPLETE-014) : **à redéployer**. Le workflow `déploiement` échouait à chaque fusion depuis #101 (CI rouge, corrigée en 0.31.1) : il n'a rien déployé depuis ;
+- `account-recovery` déployée, empreinte identique au dépôt ; `ice` répond 401 sans session (attendu) ;
+- objets des étapes **22** (modération : `mod_*`, `moderation_log`, `account_suspensions`) et **23** (`official_runs`, `rival_ahead`, `inbox_summary`) présents ; **`player_card` absent : étape 24 NON appliquée** ;
+- **`official_runs` est vide** : les amorces (`tools/seed-officiels.mjs --send`) n'ont pas été envoyées.
+
 **À faire, versions 0.16.4 et 0.16.5 (`PHYS_VER` 39)** : la fonction `submit-score` régénérée dans le dépôt (`npm run build:function`) n'est **pas** déployée ; celle en ligne rejoue `PHYS_VER` 38 et refusera les temps de ces versions. La 0.16.5 change encore la physique sous le même `PHYS_VER` 39 (réception sur ruban, GAME-004), ce qui n'est permis que parce que la 0.16.4 n'a jamais été en ligne : déployer la fonction de la **0.16.5** (ou d'une version plus récente), jamais celle de la 0.16.4 seule. Ordre fonction → site (`docs/DEPLOIEMENT.md`), puis `node tools/check-deployed.mjs` (empreinte de build identique, `physVer` 39). Aucune étape SQL.
 
 ## Procédure de mise à jour complète (production)

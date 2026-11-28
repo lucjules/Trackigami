@@ -1,9 +1,11 @@
 // Dictionnaire anglais — Race Hub (fiche d'un circuit), classement à onglets, favoris, course rapide (Trackigami Evolution, 0.9.26).
 
+import { enDay } from '../../i18n.js';
+
 export default {
   // ---------------------------------------------------------------- en-tête, favoris
   'Carrière · Circuit {n:w}': 'Career · Track {n}',
-  'Défi du jour · {d:w}': 'Daily challenge · {d}',
+  'Défi du jour · {d:w}': (v) => `Daily challenge · ${enDay(v.d)}`,      // (la date en lettres : REC-010)
   'Communauté · par {name}': 'Community · by {name}',
   '☆ Favori': '☆ Favourite',
   '★ Favori': '★ Favourite',
@@ -180,7 +182,8 @@ export default {
   'Secteur {k:w} : ta vitesse la plus basse est {v:w} km/h, la référence garde {vr:w} km/h ({loss:w} s perdues). Entre moins vite pour ressortir plus vite, ou glisse plus court.': 'Sector {k}: your lowest speed is {v} km/h, the reference keeps {vr} km/h ({loss} s lost). Enter slower to exit faster, or drift shorter.',
   'Secteur {k:w} : {a:w} s en l’air contre {ar:w} s pour la référence ({loss:w} s perdues). Moins de vitesse au tremplin : on n’accélère pas en vol.': 'Sector {k}: {a} s in the air against {ar} s for the reference ({loss} s lost). Less speed at the ramp: you cannot accelerate while flying.',
   'Secteur {k:w} : ta trajectoire s’écarte de {d:w} m en moyenne de celle de la référence ({loss:w} s perdues). Coupe plus près de la corde.': 'Sector {k}: your line is {d} m away from the reference on average ({loss} s lost). Cut closer to the apex.',
-  'Secteur {k:w} : {loss:w} s perdues sans cause nette (vitesse maxi {v:w} km/h contre {vr:w}). Regarde ce passage dans le Replay Theater.': 'Sector {k}: {loss} s lost with no clear cause (top speed {v} km/h against {vr}). Watch this spot in the Replay Theater.',
+  'Secteur {k:w} : {loss:w} s perdues sans cause nette (vitesse maxi {v:w} km/h contre {vr:w} km/h). Regarde ce passage dans le Replay Theater.': 'Sector {k}: {loss} s lost with no clear cause (top speed {v} km/h against {vr} km/h). Watch this spot in the Replay Theater.',
+  'Secteur {k:w} : {loss:w} s perdues sans cause nette (ta vitesse maxi, {v:w} km/h, est celle de la référence). Regarde ce passage dans le Replay Theater.': 'Sector {k}: {loss} s lost with no clear cause (your top speed, {v} km/h, is the same as the reference). Watch this spot in the Replay Theater.',
   // ---------------------------------------------------------------- paramètres de simulation (0.9.31)
   'Adhérence de la piste': 'Track grip',
   "L'adhérence de toute la piste, en plus de celle des revêtements (100 % : normale)": 'The grip of the whole track, on top of the surfaces (100 %: normal)',
@@ -401,7 +404,8 @@ export default {
   'Un duel dure 24 h : chacun court quand il veut, son meilleur temps compte. Plus rapide gagne ; égalité parfaite : nul ; aucun temps : annulé.': 'A duel lasts 24 h: each races whenever they like, the best time counts. Fastest wins; a perfect tie is a draw; no time: void.',
   'Tournois privés': 'Private tournaments', 'Aucun tournoi.': 'No tournament.', 'terminé': 'over', 'terminé · ma place : {n}': 'over · my place: {n}', 'jusqu’au {d} · code {c}': 'until {d} · code {c}',
   '{n} pilote': '{n} driver', '{n} pilotes': '{n} drivers', 'Code du tournoi': 'Tournament code', 'Nom du tournoi': 'Tournament name', 'Circuit du tournoi': 'Tournament track', 'Durée': 'Duration',
-  '{n} jour': '{n} day', '{n} jours': '{n} days', 'Créer': 'Create', 'Personne inscrit.': 'Nobody signed up.',
+  '{n:w} jour': '{n} day', '{n:w} jours': '{n} days',      // ({n:w} : un nombre ; sans cela le modèle avalait « 🔒 Terminer 10 mutations du jour » → « … du day », REC-008)
+  'Créer': 'Create', 'Personne inscrit.': 'Nobody signed up.',
   'Défi envoyé : 24 h pour courir.': 'Challenge sent: 24 h to race.', 'Inscrit au tournoi.': 'Signed up for the tournament.', 'Tournoi créé : partage le code {c}.': 'Tournament created: share the code {c}.',
   'Ce circuit a changé depuis : la compétition ne peut plus s’y courir.': 'This track has changed since: the competition can no longer be raced on it.',
   'Un compte est nécessaire pour les duels.': 'You need an account for duels.', 'On ne défie que ses amis.': 'You can only challenge your friends.',

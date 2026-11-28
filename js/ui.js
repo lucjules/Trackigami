@@ -31,6 +31,7 @@ class Hud {
     e.track.textContent = session.track.name;
     this.checkpoints(0, session.logic.cps.length);
     const rec = session.record;
+    e.best.classList.toggle('hidden', !!session.replay);      // (REC-014 : au replay et au Theater, « Pas encore de record » contredisait « Mon record » regardé : la pastille de record n'a de sens qu'en course)
     e.best.innerHTML = rec ? `Record ${formatTime(rec.time)}` : 'Pas encore de record';
     const medals = session.medals;
     if (medals) {
@@ -124,7 +125,7 @@ export class UI {
 
   updateCoins() {
     const c = $('coins');
-    if (c) c.textContent = `◆ ${profile().coins}`;
+    if (c) c.textContent = this.coinsUnknown ? '◆ —' : `◆ ${profile().coins}`;      // (REC-016 : le compte n'a pas pu être chargé sur cet appareil : pas de « 0 » présenté comme vrai)
   }
 
   // Lignes de vitesse sur les bords de l'écran (0 = rien, 1 = plein effet).

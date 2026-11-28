@@ -184,7 +184,9 @@ export class Input {
         cb(e.code === 'Escape' ? null : e.code);
         return;
       }
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+      // Dans un champ de texte, une zone de texte ou une liste, le jeu ne lit aucune touche (on tape). Seule exception (REC-006) : Échap dans une FENÊTRE (contexte « modal »),
+      // où il la ferme (« Importer un circuit », salons : le champ a le focus à l'ouverture). Dans les autres contextes, Échap reste au champ (la recherche de l'éditeur le gère elle-même).
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') && !(e.code === 'Escape' && this.ctx === 'modal')) return;
       // Avec Ctrl / Cmd, la touche sert à un raccourci (copier, coller, annuler...) :
       // elle ne compte pas comme un appui « simple » (C, V, X, Z... ont leur propre action).
       const mod = e.ctrlKey || e.metaKey;

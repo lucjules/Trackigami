@@ -584,4 +584,14 @@ export default {
   'Orientation suivante (à l’endroit, à l’envers, sur un mur)': 'Orientación siguiente (del derecho, del revés, en un muro)',
   'Orientation suivante : à l’endroit, à l’envers, sur un mur (Maj : précédente)': 'Orientación siguiente: del derecho, del revés, en un muro (Mayús: anterior)',
   'Le bord incliné de « {p:t} » déborde dans cette case : pose une pièce qui la prolonge, ou ailleurs.': 'El borde inclinado de «{p}» desborda en esta casilla: coloca una pieza que lo prolongue, o en otro sitio.',
+  // ---- recette de stabilisation, REC-007 à REC-010 (textes restés en français)
+  'Nouveau circuit ?': '¿Nuevo circuito?',
+  '{a:t} posée': '{a} colocada',
+  '{a:t} n\'a pas d\'extrémité libre (déjà raccordée, ou arrivée).': '{a} no tiene extremo libre (ya conectada, o meta).',
+  'Aucune pièce où prolonger : pose d\'abord le départ.': 'Ninguna pieza que prolongar: coloca primero la salida.',
+  'Touches modifiables : Paramètres › Commandes.': 'Teclas modificables: Ajustes › Controles.',
+  '🌐 Publier': '🌐 Publicar',
+  'Ton temps <b>{a}</b> devient la médaille <b>cristal</b> de « Mon circuit ».': 'Tu tiempo <b>{a}</b> se convierte en la medalla de <b>cristal</b> de «Mi circuito».',
+  '✔ Vérifié ({t}) : médailles déduites de ton temps. Copie le code ou le lien de « Mon circuit ».': '✔ Verificado ({t}): medallas deducidas de tu tiempo. Copia el código o el enlace de «Mi circuito».',
+  'Gestes de pose': 'Acciones de colocación',
 };

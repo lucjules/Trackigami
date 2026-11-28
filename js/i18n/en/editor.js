@@ -612,4 +612,14 @@ export default {
   'Orientation suivante (à l’endroit, à l’envers, sur un mur)': 'Next orientation (right way up, upside down, on a wall)',
   'Orientation suivante : à l’endroit, à l’envers, sur un mur (Maj : précédente)': 'Next orientation: right way up, upside down, on a wall (Shift: previous)',
   'Le bord incliné de « {p:t} » déborde dans cette case : pose une pièce qui la prolonge, ou ailleurs.': 'The tilted edge of “{p}” spills into this cell: place a piece that continues it, or somewhere else.',
+  // ---- recette de stabilisation, REC-007 à REC-010 (textes restés en français)
+  'Nouveau circuit ?': 'New track?',
+  '{a:t} posée': '{a} placed',
+  '{a:t} n\'a pas d\'extrémité libre (déjà raccordée, ou arrivée).': '{a} has no free end (already connected, or finish).',
+  'Aucune pièce où prolonger : pose d\'abord le départ.': 'No piece to extend: place the start first.',
+  'Touches modifiables : Paramètres › Commandes.': 'Keys can be changed in Settings › Controls.',
+  '🌐 Publier': '🌐 Publish',
+  'Ton temps <b>{a}</b> devient la médaille <b>cristal</b> de « Mon circuit ».': 'Your time <b>{a}</b> becomes the <b>crystal</b> medal of “My track”.',
+  '✔ Vérifié ({t}) : médailles déduites de ton temps. Copie le code ou le lien de « Mon circuit ».': '✔ Verified ({t}): medals derived from your time. Copy the code or link of “My track”.',
+  'Gestes de pose': 'Placement actions',
 };

@@ -2467,8 +2467,10 @@ try {
       assert.equal(errors.some((e) => e.includes(secret)), false, 'le secret n\'est dans aucun message de la console');
       // La mémoire de la place se renouvelle tant que la salle est ouverte (un salon calme n'émet aucun événement).
       const at1 = await A.evaluate(() => JSON.parse(sessionStorage.getItem('copytrack.mp.resume')).at);
-      await A.waitForTimeout(5600);
-      assert.ok(await A.evaluate((t) => JSON.parse(sessionStorage.getItem('copytrack.mp.resume')).at > t, at1), 'la mémoire de la place est renouvelée');
+      // (on attend le renouvellement lui-même, puis Ana part aussitôt : la place n'est gardée que RESUME_MS = 20 s après la dernière mise à jour ; partir jusqu'à 5 s après
+      // elle laissait trop peu de marge pour la suite sur une machine lente : en CI, Ana revenait après expiration, avec un nouvel identifiant)
+      await A.waitForFunction((t) => JSON.parse(sessionStorage.getItem('copytrack.mp.resume')).at > t, at1, { timeout: 8000, polling: 50 })
+        .catch(() => { throw new Error('la mémoire de la place n\'est pas renouvelée en 8 s'); });
       // L'onglet d'Ana se ferme (page voisine du même site : sessionStorage gardé, aucune salle, aucun « au revoir »).
       const t0 = Date.now();
       await A.goto(`http://127.0.0.1:${PORT}/legal.html`, { waitUntil: 'load' });
@@ -2482,7 +2484,8 @@ try {
         const { Room, defaultSignaling } = await import('/js/net/room.js');
         window.__imp = await Room.join(c, { name: 'Mallory', selfId: id, makeSignaling: (o) => defaultSignaling(o, null) });
       }, { c: code, id: aId });
-      await C.waitForTimeout(7000);
+      // (4 s : sans le secret, la preuve est impossible et la liaison reste « connecting » quelle que soit la durée ; une liaison légitime s'ouvre ici en moins d'une seconde)
+      await C.waitForTimeout(4000);
       assert.equal(await C.evaluate(() => window.__imp.list.some((m) => !m.self && m.link === 'open')), false, 'l\'imposteur n\'a aucune liaison ouverte');
       assert.equal(await C.evaluate(() => window.__imp.isHost), false, 'ni le rôle d\'hôte');
       assert.notEqual(await B.evaluate((id) => (window.copytrack.room.members.get(id) || {}).link, aId), 'open', 'pour Bea, la place d\'Ana n\'est pas rendue à l\'imposteur');
@@ -2493,13 +2496,13 @@ try {
       // la lui prendre. L'essai suivant se fait donc une fois l'imposteur parti.
       await C.evaluate(() => window.__imp.leave());
       // Ana revient avec son secret (même onglet) : même identifiant, même engagement, rôle retrouvé ; Bea redevient invitée.
-      const tBack = Date.now();
+      const tBack = Date.now(), memAge = await A.evaluate(() => { try { return Date.now() - JSON.parse(sessionStorage.getItem('copytrack.mp.resume')).at; } catch { return null; } });
       await A.goto(url(code), { waitUntil: 'load' }); await named(A, 'Ana');
       // (le résumé de l'état de chacun s'ajoute à l'échec : une attente expirée dit où en était chaque onglet)
       const brief = (p) => p.evaluate((id) => { const A = window.copytrack, r = A && A.room; return r ? { self: r.selfId === id ? 'ana' : 'autre', host: r.isHost, settled: r._settled, order: r._order, inheriting: r._inheriting, members: [...r.members.values()].map((m) => [m.id === id ? 'ana' : m.id.slice(0, 4), m.link, !!m.commit, m.returning]), saved: !!sessionStorage.getItem('copytrack.mp.resume'), links: [...r.mesh.links.values()].map((l) => ({ with: l.id === id ? 'ana' : l.id.slice(0, 4), st: l.status, init: l.initiator, pc: l.pc && l.pc.connectionState, sig: l.pc && l.pc.signalingState, remoteSet: l.remoteSet, tries: l.attempts, pend: l.pending.length })), toast: (document.querySelector('.toast, #toast') || {}).textContent } : { room: null, mode: A && A.mode, url: location.href.slice(-20), saved: !!sessionStorage.getItem('copytrack.mp.resume') }; }, aId).catch((e) => String(e));
       try { await wait(A, () => window.copytrack && window.copytrack.room && window.copytrack.room.list.some((m) => !m.self && m.link === 'open')); }
       catch (e) { throw new Error(e.message.split('\n')[0] + ' — ' + Math.round((Date.now() - tBack) / 1000) + ' s après le retour ; Ana : ' + JSON.stringify(await brief(A)) + ' ; Bea : ' + JSON.stringify(await brief(B)) + ' ; imposteur : ' + JSON.stringify(await brief(C))); }
-      assert.equal(await A.evaluate(() => window.copytrack.room.selfId), aId, 'même identifiant');
+      assert.equal(await A.evaluate(() => window.copytrack.room.selfId), aId, 'même identifiant (mémoire de la place âgée de ' + memAge + ' ms au retour, valable 20 000 ms)');
       assert.equal(await A.evaluate(() => window.copytrack.room.ident.commit), commit, 'même engagement : c\'est bien son secret');
       await wait(A, () => window.copytrack.room.isHost === true, null, 20000);
       await wait(B, (id) => window.copytrack.room.hostId === id && window.copytrack.room.isHost === false, aId, 20000);

@@ -59,6 +59,8 @@ class Account {
     this.convertAnonymous = CONFIG.accounts.convertAnonymous;      // 'auto' | false (js/config.js)
     this._lastNotice = '';
     this._storageFull = false;
+    this._unloaded = false;       // REC-016 : la progression du compte est au cloud mais n'a PAS pu être écrite sur cet appareil (rien de plus de la place) : ce que le jeu affiche est vide ou incomplet
+    this._statusListeners = new Set();
     this._timer = null;
     this._running = null;
     this._dirty = false;
@@ -69,6 +71,11 @@ class Account {
   get onNotice() { return this._onNotice; }
   set onNotice(fn) { this._onNotice = fn; if (fn) for (const m of this._pending.splice(0)) this._say(m); }
   _say(msg) { if (!this._onNotice) { this._pending.push(msg); return; } try { this._onNotice(msg); } catch { /* l'affichage ne casse rien */ } }
+
+  /** La progression du compte n'a pas pu être chargée sur cet appareil (espace insuffisant) : l'affichage local n'est PAS l'état du compte (REC-016). */
+  get cloudNotLoaded() { return !!this.state && this._unloaded; }
+  onStatus(fn) { this._statusListeners.add(fn); return () => this._statusListeners.delete(fn); }
+  _emitStatus() { for (const fn of this._statusListeners) { try { fn(this); } catch { /* l'affichage ne casse rien */ } } }
 
   get isAccount() { return !!this.state; }
   get username() { return this.state ? this.state.username : ''; }
@@ -102,6 +109,7 @@ class Account {
   // (TECH-025). Un compte né d'une conversion EST l'ancien invité : sa session d'invité a été retirée à la conversion, l'invité qui revient est donc neuf (rien d'orphelin).
   _forget() {
     this.state = null;
+    this._unloaded = false;
     setGlobal('account', null);
     online.onAccountSession = null;
     setScope('');
@@ -419,6 +427,7 @@ class Account {
 
   // Ce qui touche à l'ESPACE de l'appareil se dit au joueur, une fois par message (le bloc « compte » du profil l'affiche en permanence).
   _notify() {
+    this._emitStatus();
     const msg = this.status === 'error' && this._storageFull ? this.lastError : this.status === 'ok' ? this.note : '';
     if (!msg) { this._lastNotice = ''; return; }
     if (msg === this._lastNotice) return;
@@ -447,6 +456,7 @@ class Account {
       }
       const finish = (result) => {
         this.note = '';
+        this._unloaded = !!(fit && !fit.ok);                  // (la progression du cloud n'est pas sur l'appareil : l'interface le dit, voir cloudNotLoaded)
         if (fit && !fit.ok) {
           this._storageFull = true; this._dirty = false;      // (rien à relancer tout seul : la place ne reviendra pas d'elle-même ; « Synchroniser maintenant » ou une nouvelle écriture réessaie)
           throw new OnlineError(FIT_FAILED, 'storage-full');

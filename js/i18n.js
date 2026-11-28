@@ -118,9 +118,35 @@ function lookup(key, depth = 0, strict = false) {
     p.names.forEach((name, i) => {
       let v = m[i + 1];
       if (p.translate.has(name) && depth < 2) v = translateValue(v, depth + 1);
+      if (lang === 'en') v = v.replace(/(\d),(\d)/g, '$1.$2');      // (REC-010) les nombres sont écrits à la française dans le code (« 2,9 km ») : en anglais, la virgule décimale devient un point
       vars[name] = v;
     });
     return render(p.value, vars);
+  }
+  return null;
+}
+
+// Texte décoré (REC-008) : « 🎯 Finir sans réapparition », « ★ Finir en moins de 50.5 s ✓ », « + Sphère », « 🔒 150 ◆ » : des symboles (emoji, ✓, ★, +) autour d'un texte qui, lui, est au dictionnaire.
+// Et listes à points médians (« Bonnet de Père Noël · Sapins · Neige », « Noël · 0/4 », « ● connecté · 2 ms ») : chaque morceau qui a sa traduction est traduit, les autres (un nom de circuit, « 2 ms ») restent tels quels. Sans cela, il faudrait une clé par décoration et par liste.
+// Jamais utilisé pour décider qu'un texte est « couvert » (hasTranslation reste strict) : seulement pour ne pas laisser du français là où chaque élément a sa traduction.
+const DECO_PREFIX = /^[\p{S}\s:]+/u, DECO_SUFFIX = /[\p{S}\s:]+$/u;      // (symboles, espaces, deux-points : « : Pas de connexion internet. » est le texte qui suit un élément en gras)
+function lookupComposite(key, depth) {
+  if (depth >= 2) return null;
+  const pre = (DECO_PREFIX.exec(key) || [''])[0], rest = key.slice(pre.length);
+  const suf = (DECO_SUFFIX.exec(rest) || [''])[0], core = rest.slice(0, rest.length - suf.length);
+  if ((pre || suf) && core && LETTER.test(core)) {
+    const inner = lookup(core, depth + 1) ?? lookupComposite(core, depth + 1);
+    if (inner != null) return pre + inner + suf;
+  }
+  if (key.includes(' · ')) {
+    const parts = key.split(' · '), out = [];
+    let hit = false;
+    for (const part of parts) {
+      const tr = LETTER.test(part) ? (lookup(norm(part), depth + 1) ?? lookupComposite(norm(part), depth + 1)) : null;
+      if (tr != null) hit = true;
+      out.push(tr ?? part);            // (un morceau sans traduction — un nom de circuit, « 2 ms » — reste tel quel)
+    }
+    if (hit) return out.join(' · ');
   }
   return null;
 }
@@ -130,6 +156,10 @@ function lookup(key, depth = 0, strict = false) {
 function translateValue(v, depth) {
   const whole = lookup(norm(v), depth);
   if (whole != null) return whole;
+  // Le code retire souvent le point final d'un message avant de l'insérer devant le point du modèle (« Classement indisponible : {e:t}. ») : on retente avec le point, puis on le retire (REC-007).
+  if (!/[.!?…]$/.test(v)) { const dotted = lookup(norm(v) + '.', depth); if (dotted != null) return dotted.replace(/\.$/, ''); }
+  const composite = lookupComposite(norm(v), depth);      // (« ✓ » ou « · » autour d'éléments traduits : REC-008)
+  if (composite != null) return composite;
   if (!/ [/+·] |[.!?] \S/.test(v)) return v;
   return v.split(/( [/+·] |(?<=[.!?]) )/).map((part, i) => (i % 2 ? part : (lookup(norm(part), depth) ?? part))).join('');
 }
@@ -143,7 +173,7 @@ export function translate(text) {
   const core = m[2];
   let out = text;
   if (core && LETTER.test(core)) {
-    const tr = lookup(norm(core));
+    const key = norm(core), tr = lookup(key) ?? lookupComposite(key, 0);
     if (tr != null) out = m[1] + tr + m[3];
   }
   if (cache.size >= CACHE_MAX) cache.clear();
@@ -168,6 +198,9 @@ export function t(template, vars = {}) {
   if (hit !== undefined) return render(hit, vars);
   return fill(template, vars);
 }
+
+// « 25/11/2026 » (jour/mois/année, écrit par le code) -> « 25 Nov 2026 » : en anglais, le mois en lettres ne se confond ni avec un format américain (mois/jour) ni avec le français (REC-010).
+export const enDay = (d) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(d)); return m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1], 12)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : d; };
 
 // Pluriel anglais pour les valeurs de modèles : plural('3', 'try', 'tries').
 export const plural = (n, one, many) => (Number(n) === 1 ? one : many);

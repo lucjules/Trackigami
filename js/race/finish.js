@@ -197,7 +197,7 @@ export const finishMethods = {
         builtin: this.opts.builtinIndex != null && !!this.trackKey, daily: !!(daily && daily.newDay), mutation: !!(daily && daily.mutation), steps: daily ? daily.steps.length : 0,
         firstOk: !!this.medals,
       });
-      if (xp.level > xp.prevLevel) setTimeout(() => app.ui.flash(t('⬆ Niveau {n} !', { n: xp.level }), 3), 400);
+      // (REC-014 : plus de toast « ⬆ Niveau N ! » : il recouvrait le texte du panneau d'arrivée, qui dit déjà « Niveau N ⬆ » dans sa ligne d'expérience, annoncée aux lecteurs d'écran)
     }
     app.checkRewards();
     if (app.noteCareerEnd && this.opts.builtinIndex != null) app.noteCareerEnd();      // COMPLETE-013 : carrière terminée / épreuve finale à finir

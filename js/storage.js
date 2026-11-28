@@ -266,19 +266,59 @@ export const DEFAULT_SETTINGS = {
   reduceMotion: 'auto',   // animations : 'auto' (réglage du système), 'on' (réduites), 'off' (normales) ; voir a11y.js
 };
 
+// Réglages : un onglet n'écrit que ce QU'IL a changé (REC-011). Avant, chaque onglet réécrivait l'objet entier lu à son ouverture : le réglage modifié dans un autre onglet
+// entre-temps était écrasé (volume 0,31 d'un onglet, champ de vision de l'autre : l'un des deux perdu). Même principe que la fusion du profil (profile.js, évènement « storage »).
+// settingsBase : ce que cet onglet a lu ou écrit en dernier (copie JSON) ; un réglage est « changé ici » quand sa valeur diffère de cette base.
+let settingsBase = null;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const cloneSettings = (o) => JSON.parse(JSON.stringify(o));
+const plain = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+
+/** Fusion (pure) : `local` = réglages de cet onglet, `base` = ce qu'il avait lu, `stored` = ce qui est stocké maintenant. Renvoie { merged, changedHere, takenFromOutside } :
+ *  une clé changée ici (≠ base) garde la valeur d'ici ; les autres prennent la valeur stockée (changée par un autre onglet) ; une clé supprimée ici est retirée. */
+export function mergeSettings(local, base, stored) {
+  const merged = { ...stored }, changedHere = [], takenFromOutside = [];
+  for (const k of new Set([...Object.keys(local), ...Object.keys(base)])) {
+    if (!same(local[k], base[k])) {                                  // changé dans cet onglet
+      changedHere.push(k);
+      if (k in local) merged[k] = local[k]; else delete merged[k];
+    } else if (k in stored) {
+      if (!same(stored[k], local[k])) takenFromOutside.push(k);          // inchangé ici, différent dehors : la version de l'autre onglet gagne
+    } else if (k in local) merged[k] = local[k];                          // (valeur par défaut pas encore stockée : on la garde)
+  }
+  return { merged, changedHere, takenFromOutside };
+}
+
 export function loadSettings() {
   const saved = read('settings', {});
-  return {
+  const s = {
     ...DEFAULT_SETTINGS,
     ...(saved && typeof saved === 'object' ? saved : {}),
     keys: { ...((saved && saved.keys) || {}) },
     pad: { ...((saved && saved.pad) || {}) },
   };
+  settingsBase = cloneSettings(s);
+  return s;
 }
 
+// Écrit les réglages de cet onglet SANS écraser ceux qu'un autre onglet a changés : ils sont repris dans `s` (en place, la référence de l'application reste valable).
 export function saveSettings(s) {
-  write('settings', s);
+  const stored = plain(read('settings', {}));
+  const { merged } = mergeSettings(s, settingsBase || cloneSettings(stored), stored);
+  for (const k of Object.keys(merged)) if (!same(s[k], merged[k])) s[k] = merged[k];
+  if (write('settings', merged)) settingsBase = cloneSettings(merged);
 }
+
+// Un autre onglet a écrit les réglages (évènement « storage ») : on reprend en place ce que CET onglet n'a pas changé et on renvoie la liste des clés reprises (vide : rien à faire).
+export function absorbSettings(s) {
+  if (!settingsBase) return [];
+  const stored = plain(read('settings', null));
+  if (!Object.keys(stored).length) return [];
+  const { takenFromOutside } = mergeSettings(s, settingsBase, stored);
+  for (const k of takenFromOutside) { if (k in stored) { s[k] = stored[k]; settingsBase[k] = cloneSettings({ v: stored[k] }).v; } }
+  return takenFromOutside;
+}
+export const settingsStorageKey = () => PREFIX + 'settings';
 
 // ---- Records -------------------------------------------------------------
 // v1.1 : pistes plus larges et physique revue => les records v1.0 (préfixe

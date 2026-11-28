@@ -123,8 +123,26 @@ test('virages pris trop prudemment : vitesse mini ou freinage, jamais un conseil
     assert.ok(!/\{\w+\}/.test(t.text), 'texte complet : ' + t.text);
   }
 });
+test('REC-014 : pas de « vitesse maxi 236 km/h contre 236 » : à vitesse maxi égale, le conseil le dit autrement ; sinon l\u2019unité des deux vitesses', () => {
+  const straight = { path: Array.from({ length: 121 }, (_, i) => [i * 10, 0, 0]) };
+  const ref = makeReference(straight);
+  // Même vitesse de pointe, un peu plus lent en milieu de ligne droite, sans freinage ni virage : seul le conseil « sans cause nette » reste.
+  const R = synth(() => ({ v: 50 }));
+  const same = synth((s) => ({ v: s > 400 && s < 700 ? 47 : 50 }));
+  alignTrace(R, ref); alignTrace(same, ref);
+  const tips = coach(same, R);
+  assert.ok(tips.length, 'un conseil est donné');
+  const same1 = tips.find((x) => x.id === 'sector-same');
+  assert.ok(same1, 'un secteur à vitesse maxi égale : ' + tips.map((x) => x.id).join(', '));
+  assert.ok(!/contre/.test(same1.text) && /est celle de la référence/.test(same1.text), same1.text);
+  for (const t of tips) {
+    assert.ok(!/\{\w+\}/.test(t.text), t.text);
+    assert.ok(!/(\d+) km\/h contre \1\b/.test(t.text), 'jamais la même vitesse comparée à elle-même : ' + t.text);
+  }
+  assert.match(COACH_TEXT.sector, /contre \{vr\} km\/h/, 'l\u2019unité de la seconde vitesse');
+});
 test('chaque conseil a son texte', () => {
-  for (const id of ['respawn', 'wall', 'late-brake', 'early-brake', 'slow-corner', 'air', 'wide-line', 'sector']) assert.ok(COACH_TEXT[id], id);
+  for (const id of ['respawn', 'wall', 'late-brake', 'early-brake', 'slow-corner', 'air', 'wide-line', 'sector', 'sector-same']) assert.ok(COACH_TEXT[id], id);
 });
 
 test('chaque conseil est traduit en anglais (avec ses nombres)', async () => {
