@@ -272,6 +272,15 @@ test('REC-008 : décorations (emoji, ✓, +) et listes à points médians autour
   assert.equal(I.translate('nouveau'), 'nuevo');
   assert.equal(I.translate('(toi)'), '(tú)');
 });
+test('0.31.3 : un bloc HTML n’est jamais découpé comme un texte décoré (« ⛵ Départ en bateau<small>Défi extrême…</small> » donnait « Start as bateau<small>Défi extrême…</small> »)', () => {
+  for (const [lang, dict] of [['en', en], ['es', es]]) {
+    reset(lang); I.register(dict);
+    const html = '⛵ Départ en bateau<small class="chip-extreme">Défi extrême (non finissable par le pilote automatique)</small>';
+    assert.equal(I.translate(html), html, lang + ' : pas de traduction partielle du bloc (le DOM traduit alors chaque morceau)');
+    assert.notEqual(I.translate('⛵ Départ en bateau'), '⛵ Départ en bateau', lang + ' : le morceau de texte, lui, est traduit');
+    assert.notEqual(I.translate('Défi extrême (non finissable par le pilote automatique)'), 'Défi extrême (non finissable par le pilote automatique)', lang + ' : la petite étiquette aussi');
+  }
+});
 test('REC-009 : messages de l\u2019éditeur et de la publication traduits (anglais et espagnol), y compris le nom par défaut « Mon circuit »', () => {
   for (const [lang, dict, expect] of [['en', en, ['Straight placed', 'Finish placed', '🌐 Publish', 'New track?', 'No piece to extend: place the start first.', 'Finish has no free end (already connected, or finish).', 'Keys can be changed in Settings › Controls.', 'Very easy']],
     ['es', es, ['Recta colocada', 'Meta colocada', '🌐 Publicar', '¿Nuevo circuito?', 'Ninguna pieza que prolongar: coloca primero la salida.', 'Meta no tiene extremo libre (ya conectada, o meta).', 'Teclas modificables: Ajustes › Controles.', 'Muy fácil']]]) {

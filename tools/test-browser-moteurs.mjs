@@ -71,10 +71,14 @@ for (const engine of ENGINES) {
     await app(() => { const A = window.copytrack; A.settings.tutorialDone = true; A.settings.telemetry = false; A.saveSettings(); A.ui.closeModal(); });
   });
   await step('WebGL : la scène 3D se dessine (images comptées)', async () => {
+    // (attente bornée de NOUVELLES images, et non une fenêtre fixe de 1,5 s : dans WebKit sous écran virtuel, rendu logiciel, le menu tourne à ~4 images/s et les premières, avec
+    // la compilation des shaders et le banc d'essai de la qualité du premier lancement, dépassaient parfois 1,5 s sur la CI. Une scène qui ne se dessine pas échoue toujours.)
     const f0 = await app(() => window.copytrack.renderer.info.render.frame);
-    await page.waitForTimeout(1500);
+    const t0 = Date.now();
+    await wait((f) => window.copytrack.renderer.info.render.frame >= f + 2, f0, 15000)
+      .catch(() => { throw new Error('moins de 2 images dessinées en 15 s'); });
     const f1 = await app(() => window.copytrack.renderer.info.render.frame);
-    assert.ok(f1 > f0, `aucune image dessinée en 1,5 s (${f0} → ${f1})`);
+    assert.ok(f1 > f0, `aucune image dessinée (${f0} → ${f1}, ${Date.now() - t0} ms)`);
     assert.ok(await app(() => !!window.copytrack.renderer.getContext()), 'contexte WebGL');
   });
   await step('course : départ, la voiture avance à l’accélérateur, retour au menu', async () => {
@@ -185,7 +189,9 @@ for (const engine of ENGINES) {
     try {
       const open = () => app(async (run) => {
         const A = window.copytrack, { buildBuiltin, BUILTIN_TRACKS } = await import('/js/tracks.js');
-        if (A.mode !== 'editor') await A.openEditor({ code: buildBuiltin(BUILTIN_TRACKS[0]).encode(), name: 'Mon circuit' });
+        // (COMPLETE-019 : une copie NON modifiée d'un circuit officiel ne se publie pas. On change le décor : la signature change, la trajectoire non,
+        // la course du pilote arrive donc au même temps ; avant 0.31.3, ce test publiait « Premiers Éclats » tel quel et attendait une fenêtre refusée d'avance)
+        if (A.mode !== 'editor') { await A.openEditor({ code: buildBuiltin(BUILTIN_TRACKS[0]).encode(), name: 'Mon circuit' }); const T = A.session.track; T.decor = T.decor === 'orbit' ? 'reef' : 'orbit'; T.version++; }
         const S = A.session; S.lastRun = { inputs: run.inputs, time: run.time };
         A.editorState = { code: S.track.encode(), name: S.track.name };
         window.__pub = 'attente'; A.publishTrack(S.track).then((v) => { window.__pub = v; });
