@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -146,6 +147,28 @@ try {
         return { vh, out, panelBottom: Math.round(pr.bottom), canScroll: panel.scrollHeight > panel.clientHeight };
       });
       for (const b of m.out) assert.ok(b.top >= 0 && b.bottom <= m.vh, `bouton « ${b.a} » hors écran (y ${b.top}–${b.bottom} pour ${m.vh} px) : ${JSON.stringify(m)}`);
+      await ctx.close();
+    });
+  }
+
+  // ───────────── REC-004 : replay et Theater au tactile : plus de boutons de conduite ─────────────
+  const RUN = JSON.parse(readFileSync(join(root, 'tools/compat/corpus.json'), 'utf8')).runs.find((r) => r.source === 'builtin:eclats');
+  for (const lang of ['fr', 'en']) {
+    await test(`REC-004 Theater tactile land ${lang} : les boutons de conduite sont masqués, et reviennent en course`, async () => {
+      const { ctx, page } = await open('land', lang, { enter: true });
+      await page.evaluate(() => window.copytrack.quality.apply('ultrapotato'));
+      const shown = () => page.evaluate(() => { const t = document.getElementById('touch'), b = [...t.querySelectorAll('button')]; return { touch: t.checkVisibility(), buttons: b.filter((x) => x.checkVisibility()).length, bar: !document.getElementById('replay-bar').classList.contains('hidden') }; });
+      await page.evaluate((run) => { const A = window.copytrack, i = A.builtins.findIndex((b) => b.def.id === 'eclats'); A.openTheater({ track: A.builtins[i].track, main: { inputs: run.inputs, time: run.time, label: 'Essai' }, back: null }); }, RUN);
+      await page.waitForFunction(() => window.copytrack.session && window.copytrack.session._th, null, { timeout: 30000, polling: 100 });
+      await sleep(500);
+      const th = await shown();
+      assert.ok(th.bar, 'la barre de replay est affichée');
+      assert.equal(th.buttons, 0, `les boutons de conduite restent affichés au Theater : ${JSON.stringify(th)}`);
+      await page.evaluate(() => window.copytrack.endReplay());
+      await page.evaluate(() => window.copytrack.playBuiltin(0));
+      await page.waitForFunction(() => window.copytrack.session && window.copytrack.session.state === 'racing', null, { timeout: 30000, polling: 100 });
+      const race = await shown();
+      assert.ok(!race.bar && race.buttons >= 6, `en course, les boutons de conduite doivent être là : ${JSON.stringify(race)}`);
       await ctx.close();
     });
   }

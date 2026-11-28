@@ -715,6 +715,8 @@ body.touch .t-right { right: calc(14px + env(safe-area-inset-right)); bottom: ca
 /* Tactile : le bouton plein écran ne doit pas recouvrir la flèche gauche de conduite (il passe au milieu, en bas). */
 body.touch .fs-btn { left: 50%; transform: translateX(-50%); }
 body.ov-open #touch, body.ov-open .hud-br, body.ov-open .hud-hint, body.ov-open #fs-btn { display: none !important; }
+/* REC-004 : en replay et au Theater on ne conduit pas : les boutons de conduite (⟲ ↺ ❚❚ ◀ ▶ ▼ ▲), recouverts par la barre du Theater, disparaissent. */
+body:has(#replay-bar:not(.hidden)) #touch { display: none !important; }
 
 /* Téléphone en paysage : panneau d'arrivée compact. */
 @media (max-height: 520px) {
