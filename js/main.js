@@ -35,6 +35,7 @@ import { academyMethods } from './app/academy.js';
 import { competitionMethods } from './app/competition.js';
 import { inboxMethods } from './app/inbox.js';
 import { playerCardMethods } from './app/playerCard.js';
+import { tiltMethods } from './app/tilt.js';
 import { labMethods } from './app/lab.js';
 import { rewardsMethods } from './app/rewards.js';
 import { careerEndMethods } from './app/careerEnd.js';
@@ -91,6 +92,7 @@ class App {
     window.addEventListener('unhandledrejection', (ev) => { const r = ev.reason; if (!(r && r.code === 'offline')) this.errors.capture('rejection', r); });      // (hors ligne : attendu, pas un défaut)
     this.input.setBindings(this.settings.keys, this.settings.pad);
     this.input.setPadConfig({ deadzone: this.settings.padDeadzone, sens: this.settings.padSens, rumble: this.settings.haptics });
+    this._tiltInit();
     purgeOldRecords();
     purgeEditorTrials();      // les essais de l'éditeur d'avant ne servent plus (TECH-022) : 21 à 43 Ko chacun
     profile();
@@ -123,6 +125,7 @@ class App {
     this._wire();
     this._wireUiCustom();
     this._wireTouch();
+    this._wireTilt();
     this._wireEggs();
     window.addEventListener('orientationchange', () => this._resize());
     document.addEventListener('fullscreenchange', () => this._resize());
@@ -567,7 +570,7 @@ class App {
 }
 
 // Les familles de méthodes vivent dans app/ ; elles s'ajoutent au prototype (`this` est l'instance).
-Object.assign(App.prototype, multiMethods, academyMethods, competitionMethods, inboxMethods, labMethods, rewardsMethods, careerEndMethods, mechanicsMethods, communityMethods, playerCardMethods, moderationMethods, screenMethods, settingsMethods, profileMethods, wiringMethods, editorFlowMethods, uiCustomMethods, modesMethods, raceHubMethods, theaterAppMethods, legalMethods, feedbackMethods, updateMethods, chainMethods);
+Object.assign(App.prototype, multiMethods, academyMethods, competitionMethods, inboxMethods, labMethods, rewardsMethods, careerEndMethods, mechanicsMethods, communityMethods, playerCardMethods, tiltMethods, moderationMethods, screenMethods, settingsMethods, profileMethods, wiringMethods, editorFlowMethods, uiCustomMethods, modesMethods, raceHubMethods, theaterAppMethods, legalMethods, feedbackMethods, updateMethods, chainMethods);
 
 
 // Application installable et jouable hors ligne (service worker), si le contexte le permet.

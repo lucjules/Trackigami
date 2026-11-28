@@ -490,5 +490,21 @@ export default {
   'Le jeu n’a pas pu démarrer : {m}. Recharge la page.': 'The game could not start: {m}. Reload the page.',
   'Multijoueur <span class="tag-beta" title="Salons en direct : en cours d’essai à plusieurs ; signale tout souci (Paramètres › Confidentialité et licences)">bêta</span>': 'Multiplayer <span class="tag-beta" title="Live rooms: still being tested with several players; report any issue (Settings › Privacy and licences)">beta</span>',
   'Salons <span class="tag-beta">bêta</span>': 'Rooms <span class="tag-beta">beta</span>',
+  // Direction par inclinaison du téléphone (COMPLETE-024)
+  'Inclinaison du téléphone': 'Phone tilt',
+  'Le volant suit l\'inclinaison du téléphone, comme un volant. Désactivé par défaut ; le navigateur peut demander l\'autorisation d\'utiliser le capteur.': 'The steering follows the tilt of your phone, like a wheel. Off by default; the browser may ask permission to use the sensor.',
+  'Direction par inclinaison': 'Steer by tilting',
+  'Calibrer (téléphone tenu comme pour jouer)': 'Calibrate (phone held as you will play)',
+  'Zone morte': 'Dead zone',
+  'Inclinaison pour tourner à fond': 'Tilt for full lock',
+  'Inverser le sens': 'Reverse direction',
+  'Volant actuel': 'Current steering',
+  'Sans inclinaison, les boutons ◀ ▶, le glisser du pouce, le clavier et la manette restent disponibles.': 'Without tilting, the ◀ ▶ buttons, thumb dragging, keyboard and gamepad remain available.',
+  'Ce navigateur ne donne pas l’inclinaison de l’appareil.': 'This browser does not provide the device\'s tilt.',
+  'Autorisation refusée : l’inclinaison reste désactivée (réglages du navigateur).': 'Permission denied: tilt steering stays off (browser settings).',
+  'Aucune mesure reçue : cet appareil n’a peut-être pas de capteur d’inclinaison.': 'No reading received: this device may not have a tilt sensor.',
+  'Inclinaison activée : tiens le téléphone comme pour jouer, puis appuie sur « Calibrer ».': 'Tilt steering on: hold the phone as you will play, then press “Calibrate”.',
+  'Active d’abord l’inclinaison et attends une mesure du capteur.': 'Turn tilt steering on first and wait for a sensor reading.',
+  'Calibré : la position actuelle du téléphone est le « tout droit ».': 'Calibrated: the phone\'s current position is now “straight ahead”.',
 };
 

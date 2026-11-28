@@ -259,6 +259,10 @@ export const DEFAULT_SETTINGS = {
   telemetry: null,        // statistiques anonymes (voir telemetry.js) : null = pas encore demandé, true = accepté, false = refusé
   aids: {},               // aides à la conduite (aids.js) : { autoGas, brakeAssist, steerAssist, antiSpin, smoothSteer } ; une course aidée est classée « assisté »
   steerCurve: 1,          // réponse du volant analogique (manette, pouce) : 1 linéaire à 2 très progressive (aids.js)
+  tilt: false,            // direction par inclinaison du téléphone (tilt.js) : désactivée par défaut, autorisation demandée sur un geste
+  tiltDeadzone: 4,        // zone morte de l'inclinaison, en degrés
+  tiltRange: 30,          // inclinaison qui donne le volant à fond, en degrés
+  tiltInvert: false,      // inverser le sens
   reduceMotion: 'auto',   // animations : 'auto' (réglage du système), 'on' (réduites), 'off' (normales) ; voir a11y.js
 };
 

@@ -2034,3 +2034,8 @@ body.reduce-motion .career-end .ce-credits li { animation: none; opacity: 1; }
 .pcard-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.05); }
 ol.pcard-list li { grid-template-columns: 3em minmax(0, 1fr) auto; }
 .pcard-track { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Direction par inclinaison (COMPLETE-024, js/app/tilt.js) : barre du volant actuel, de -1 (gauche) à +1 (droite) */
+.tilt-live { position: relative; height: 10px; margin: 6px 0; border-radius: 6px; background: rgba(255,255,255,0.12); }
+.tilt-live::before { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: rgba(255,255,255,0.5); }
+.tilt-live i { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: #7fe9ff; border-radius: 6px; }
