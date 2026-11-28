@@ -8,7 +8,11 @@ export const replayMethods = {
   _updateReplay(dt) {
     const app = this.app, input = app.input;
     // Sous une fenêtre ouverte, les touches du replay (pause, vitesse, caméra, recommencer, quitter) ne comptent pas (TECH-017) ; la lecture continue.
-    if (!app.ui.modalOpen) {
+    if (!app.ui.modalOpen && this._photo) {
+      // Mode photo (theater/session.js) : Entrée ou P prend la photo, Échap revient (au lieu de quitter le replay) ; la lecture reste en pause.
+      if (input.hit('Escape') || input.act('pause')) this._photoExit();
+      else if (input.hit('Enter') || input.hit('NumpadEnter') || input.hit('KeyP')) this.photoShoot();
+    } else if (!app.ui.modalOpen) {
       if (input.hit('Escape') || input.act('pause')) { app.endReplay(this.opts.replay); return; }
       if (input.hit('Space')) { this.replayPaused = !this.replayPaused; this._replayHud(); }
       const speeds = [0.25, 0.5, 1, 2, 4];

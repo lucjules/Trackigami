@@ -1614,6 +1614,11 @@ body.hud-editing > section, body.hud-editing #touch { display: none !important; 
 .th-sectors { overflow-x: auto; }
 @media (max-width: 720px), (max-height: 520px) { .theater { bottom: calc(58px + env(safe-area-inset-bottom)); padding: 6px 8px; } .theater-panel { max-height: 45vh; } .theater-panel .th-map { height: 150px; } }
 .theater-on .replay-bar .rh, .theater-on #hud-hint { display: none; }
+/* Mode photo (COMPLETE-020) : toute l'interface de course et du Theater disparaît ; reste une petite barre pour prendre la photo ou revenir (hors de l'image : elle n'est pas dans le canvas). */
+.photo-on #hud, .photo-on #theater, .photo-on #theater-panel, .photo-on #replay-bar, .photo-on #touch { display: none !important; }
+.photo-bar { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 8px 12px; border-radius: 12px; background: rgba(14, 10, 28, .72); max-width: calc(100vw - 24px); }
+.photo-bar .rh { font-size: 12px; color: var(--muted, #a99fd0); }
+.photo-bar.hidden { display: none; }
 .fin-xp { margin: 6px auto; max-width: 420px; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; font-size: 14px; }
 .fin-xp .xp-gain { font-weight: 700; color: #7dffb0; } .fin-xp .xp-lv { text-align: right; }
 .fin-xp .xp-bar, .fin-xp .xp-why { grid-column: 1 / -1; } .fin-xp .xp-why { color: var(--muted); }

@@ -1,7 +1,7 @@
 // Service worker généré par tools/gen-sw.mjs : ne pas modifier à la main.
 // Jeu hors ligne : les fichiers du jeu sont gardés en cache ; le réseau reste prioritaire
 // pour récupérer les mises à jour quand il est disponible.
-const CACHE = 'copytrack-f5d15b9744';
+const CACHE = 'copytrack-9daca3dc4d';
 const FILES = [
   "./",
   "assets/fonts/OFL.txt",
@@ -185,6 +185,7 @@ const FILES = [
   "js/orient.js",
   "js/pace.js",
   "js/particles.js",
+  "js/photo.js",
   "js/physics.js",
   "js/physics/contact.js",
   "js/physics/obstacles.js",

@@ -97,6 +97,7 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | `orient.js` | Orientations d'une route et chemins de transitions (phase 3). Module PUR : géométrie des extrémités et table des pièces de transition, rien d'autre. |
 | `pace.js` | Rythme du pilote automatique d'un fantôme (COMPLETE-009 : le fantôme de la prochaine médaille). |
 | `particles.js` | Particules low-poly (petits tétraèdres instanciés) : poussière, étincelles, éclats. |
+| `photo.js` | Mode photo du Replay Theater (COMPLETE-020) : enregistrer une image de la scène 3D vue par la caméra libre, interface masquée. Module sans dépendance au jeu (il prend un canvas) ; la mise en scène (pause, caméra libre, interface masquée) est dans theater/session.js. VISUEL SEULEMENT : il lit l'image du canvas, n'écrit rien dans la course. |
 | `physics.js` | Physique de la voiture : pas fixe, déterministe, sans moteur externe. |
 | `pieceFacts.js` | GÉNÉRÉ par `node tools/matrice-pieces.mjs --update` (docs/MATRICE-PIECES.md) : ne pas modifier à la main. |
 | `pieces.js` | Définition des pièces de circuit, des revêtements et de leur géométrie "analytique" (utilisée à la fois par la physique et par les maillages). |

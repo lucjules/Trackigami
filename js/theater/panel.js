@@ -20,6 +20,7 @@ export function buildTheaterUi(s, T) {
       <button class="btn icon" id="th-play" data-th="play" aria-label="Pause">❚❚</button>
       <button class="btn icon" data-th="slower" aria-label="Plus lent" title="Plus lent (←)">−</button><span id="th-speed" class="th-speed">×1</span><button class="btn icon" data-th="faster" aria-label="Plus vite" title="Plus vite (→)">+</button>
       <button class="btn" data-th="cam" title="Changer de caméra (C)">🎥 <span id="th-cam"></span></button>
+      <button class="btn" data-th="photo" title="Mode photo : caméra libre, interface masquée, enregistrer une image">📷 Photo</button>
       <button class="btn" data-th="panel" aria-pressed="${T.panel}" title="Trajectoires, vitesses, écarts et secteurs">📈 Analyse</button>
       <button class="btn" data-th="quit" title="Quitter (Échap)">✕ Quitter</button>
     </div>`;
@@ -36,7 +37,7 @@ export function buildTheaterUi(s, T) {
   seek.addEventListener('pointerdown', () => { T.dragging = true; });
   seek.addEventListener('input', () => { pending = +seek.value; if (!timer) timer = setTimeout(go, 120); });
   seek.addEventListener('change', () => { pending = +seek.value; if (timer) clearTimeout(timer); go(); T.dragging = false; });
-  const act = { play: () => s.theaterTogglePause(), slower: () => s.theaterSpeed(-1), faster: () => s.theaterSpeed(1), cam: () => s.theaterCamera(), panel: () => s.theaterTogglePanel(), quit: () => s.app.endReplay() };
+  const act = { play: () => s.theaterTogglePause(), slower: () => s.theaterSpeed(-1), faster: () => s.theaterSpeed(1), cam: () => s.theaterCamera(), photo: () => s.theaterPhoto(), panel: () => s.theaterTogglePanel(), quit: () => s.app.endReplay() };
   for (const b of el.querySelectorAll('[data-th]')) b.addEventListener('click', () => { s.app.audio.click(); act[b.dataset.th](); b.blur(); });
 }
 

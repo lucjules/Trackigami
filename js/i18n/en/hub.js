@@ -500,4 +500,17 @@ export default {
   'Caméra libre (au ras du sol)': 'Free camera (at ground level)', 'Caméra libre : au ras du sol, approche jusqu’à 3 m (V)': 'Free camera: at ground level, get as close as 3 m (V)',
   'Caméra libre : au ras du sol, approche jusqu’à 3 m (V pour revenir)': 'Free camera: at ground level, get as close as 3 m (V to go back)', 'Caméra habituelle': 'Usual camera',
   'Pièces de piste': 'Track pieces',
+  // Mode photo du Replay Theater (COMPLETE-020) — à FAIRE RELIRE par un locuteur natif
+  'L’enregistrement d’image n’est pas disponible dans ce navigateur.': 'Saving images is not available in this browser.',
+  'L’image n’a pas pu être créée.': 'The image could not be created.',
+  'Mode photo : caméra libre, interface masquée, enregistrer une image': 'Photo mode: free camera, interface hidden, save an image',
+  'Mode photo indisponible dans ce navigateur.': 'Photo mode is not available in this browser.',
+  'La photo n’a pas pu être enregistrée.': 'The photo could not be saved.',
+  'Mode photo': 'Photo mode',
+  'Enregistrer l’image (Entrée ou P)': 'Save the image (Enter or P)',
+  '📷 Prendre la photo': '📷 Take the photo',
+  'Revenir au replay (Échap)': 'Back to the replay (Esc)',
+  '↩ Retour': '↩ Back',
+  '📷 Photo': '📷 Photo',
+  'Glisse pour cadrer · molette : zoom · Entrée : photo · Échap : retour': 'Drag to frame · wheel: zoom · Enter: photo · Esc: back',
 };

@@ -19,6 +19,7 @@ import { traceFromInputs, traceFromGhost, traceFromBot } from '../analysis/trace
 import { makeReference, alignTrace } from '../analysis/reference.js';
 import { sectors } from '../analysis/sectors.js';
 import { coach } from '../analysis/coach.js';
+import { savePhoto, photoSupported } from '../photo.js';
 import { buildTheaterUi, drawTheaterPanel, renderTheaterSectors, renderTheaterRuns } from './panel.js';
 
 export const THEATER_COLORS = ['#ffd23e', '#ff7ad9', '#5ff2ff', '#57f2a6'];
@@ -54,6 +55,8 @@ export const theaterMethods = {
       T.runs.push({ ...c, color });
     }
     buildTheaterUi(this, T);
+    $('photo-shoot').onclick = () => { this.app.audio.click(); this.photoShoot(); };
+    $('photo-back').onclick = () => { this.app.audio.click(); this._photoExit(); };
     document.body.classList.add('theater-on');
     this._theaterBindFree();
     this._theaterAnalyse(T);
@@ -133,6 +136,47 @@ export const theaterMethods = {
   theaterCameraName() {
     return this.replayCam < this.camList.length ? this.camList[this.replayCam].name : REPLAY_CAMS[this.replayCam - this.camList.length].name;
   },
+  // ---- Mode photo (COMPLETE-020) : la caméra libre, l'interface masquée, la lecture en pause ; Entrée (ou le bouton) enregistre l'image de la scène (PNG, « trackigami-photo-… »),
+  // Échap revient où l'on était. Visuel seulement : la course rejouée n'avance pas pendant la pause et n'est jamais modifiée (le rendu lit l'état, il n'y écrit rien).
+  theaterPhoto() {
+    if (!this._th || this._rec) return false;
+    if (this._photo) { this._photoExit(); return false; }
+    if (!photoSupported(this.app.renderer.domElement)) { this.app.ui.flash('Mode photo indisponible dans ce navigateur.', 3); return false; }
+    const freeIdx = this.camList.length + REPLAY_CAMS.findIndex((c) => c.free);
+    this._photo = { cam: this.replayCam, paused: this.replayPaused, labels: [], busy: false };
+    this.replayCam = freeIdx;
+    this.replayPaused = true;
+    for (const g of [...this.ghosts, ...this.rivals]) if (g.label && g.label.visible) { g.label.visible = false; this._photo.labels.push(g.label); }      // (étiquettes de noms : dans la scène, donc dans l'image)
+    document.body.classList.add('photo-on');
+    $('photo-bar').classList.remove('hidden');
+    this._replayHud(); this._theaterUi(true);
+    return true;
+  },
+  _photoExit() {
+    const P = this._photo;
+    if (!P) return;
+    this._photo = null;
+    for (const l of P.labels) l.visible = true;
+    this.replayCam = P.cam;
+    if (this.replayCam < this.camList.length) this.camMode = this.replayCam;
+    this.replayPaused = P.paused;
+    document.body.classList.remove('photo-on');
+    $('photo-bar').classList.add('hidden');
+    this._replayHud(); this._theaterUi(true);
+  },
+  async photoShoot() {
+    const P = this._photo;
+    if (!P || P.busy) return null;
+    P.busy = true;
+    try {
+      this.render(0, 1);      // met la scène à jour (caméra, voiture) ; le dessin proprement dit est celui de la boucle de l'application : on le refait ici, JUSTE avant la lecture du canvas
+      this.app.renderer.render(this.app.scene, this.app.camera);      // (un canvas WebGL se lit juste après son rendu : sinon l'image est vide)
+      const file = await savePhoto(this.app.renderer.domElement, this.track.name, this.logic.steps * DT);
+      this.app.ui.flash(`📷 ${file}`, 2.4);
+      return file;
+    } catch (e) { this.app.ui.flash(e.message || 'La photo n’a pas pu être enregistrée.', 4); return null; } finally { P.busy = false; }
+  },
+
   theaterTogglePanel() {
     const T = this._th;
     if (!T) return;
@@ -186,6 +230,7 @@ export const theaterMethods = {
     this._th = null;
     if (!T) return;
     for (const f of T.off) f();
+    if (this._photo) this._photoExit();
     if (T.map) T.map.dispose();
     for (const g of this.ghosts) if (g.label && g.label.userData.map) { g.label.userData.map.dispose(); g.label.removeFromParent(); }
     $('theater').classList.add('hidden');
