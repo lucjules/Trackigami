@@ -163,6 +163,7 @@ export default {
   'Refuser': 'Rechazar',
   'Menu': 'Menú',
   'Retour au menu': 'Volver al menú',
+  'Ta progression en ligne n’a pas pu être chargée : pas assez de place sur cet appareil. Ce qui s’affiche ici peut être vide ou incomplet ; ton compte en ligne n’est pas modifié.': 'No se pudo cargar tu progreso en línea: no hay espacio suficiente en este dispositivo. Lo que se muestra aquí puede estar vacío o incompleto; tu cuenta en línea no ha cambiado.',
   'Quitter': 'Salir',
   'Voir plus': 'Ver más',
   'Impossible de démarrer le jeu (WebGL indisponible ?) :': 'No se puede iniciar el juego (¿WebGL no disponible?):',

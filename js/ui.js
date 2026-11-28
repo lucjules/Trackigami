@@ -124,7 +124,7 @@ export class UI {
 
   updateCoins() {
     const c = $('coins');
-    if (c) c.textContent = `◆ ${profile().coins}`;
+    if (c) c.textContent = this.coinsUnknown ? '◆ —' : `◆ ${profile().coins}`;      // (REC-016 : le compte n'a pas pu être chargé sur cet appareil : pas de « 0 » présenté comme vrai)
   }
 
   // Lignes de vitesse sur les bords de l'écran (0 = rien, 1 = plein effet).

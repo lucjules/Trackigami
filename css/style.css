@@ -637,6 +637,10 @@ body.touch .t-top { top: auto; right: auto; left: 12px; bottom: 112px; flex-dire
 
 /* ---------- v1.2 ---------- */
 .btn small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 6px; font-style: normal; }
+.cloud-warn { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 45; width: min(640px, calc(100vw - 24px)); display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; background: rgba(70, 30, 10, 0.95); border: 1px solid var(--amber); color: #fff; font-size: 13px; line-height: 1.35; }
+.cloud-warn span { flex: 1; }
+body.touch .cloud-warn { bottom: calc(58px + env(safe-area-inset-bottom)); }      /* (au-dessus du bouton plein écran de l'accueil) */
+@media (max-height: 520px) { .cloud-warn { font-size: 12px; padding: 5px 10px; } }
 .coins { color: var(--amber); font-weight: 700; font-variant-numeric: tabular-nums; }
 .coins.top { position: fixed; top: calc(14px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); z-index: 12; background: var(--panel); border: 1px solid var(--line); padding: 6px 12px; border-radius: 10px; font-size: 18px; }
 

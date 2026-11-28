@@ -209,6 +209,15 @@ export const profileMethods = {
     };
   },
 
+  // REC-016 : la progression du compte n'a pas pu être écrite sur l'appareil (espace insuffisant) : bandeau permanent et pièces « — » tant que ce n'est pas réglé.
+  refreshCloudWarn() {
+    const on = account.cloudNotLoaded;
+    const el = $('cloud-warn');
+    if (el) el.classList.toggle('hidden', !on);
+    this.ui.coinsUnknown = on;
+    this.ui.updateCoins();
+  },
+
   // Bloc « compte » de l'écran Profil : état de la synchronisation, déconnexion, suppression.
   _renderAccountBox(box) {
     if (this.identity.kind !== 'account') {

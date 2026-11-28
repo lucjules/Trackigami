@@ -310,6 +310,27 @@ try {
     assert.deepEqual(st, { fov: 7, volume: 0.31 });
     await ctx.close();
   });
+
+  // ───────────── REC-016 : l'interface suit l'état réel de la synchronisation : progression du compte non chargée = bandeau et « ◆ — » ─────────────
+  // (La cause — la synchronisation qui ne peut pas écrire la progression sous un stockage plein — est prouvée en Node avec un faux Supabase : tools/test-quota-sauvegardes.mjs ;
+  //  ici on pose l'état de l'objet `account` du vrai jeu et on regarde ce que l'écran en fait.)
+  const WARN = { fr: ['Ta progression en ligne', 'Réessayer'], en: ['Your online progress', 'Try again'], es: ['No se pudo cargar tu progreso', 'Reintentar'] };
+  for (const lang of ['fr', 'en', 'es']) for (const kind of ['kb', 'land']) {
+    await test(`REC-016 compte non chargé, ${kind} ${lang} : bandeau visible et traduit, pièces « — », rien de tout cela une fois réglé`, async () => {
+      const { ctx, page } = await open(kind, lang, { enter: true });
+      const set = (v) => page.evaluate(async (v) => { const { account } = await import('/js/account.js'); account.state = v ? { uid: 'u', username: 'x', session: null } : null; account._unloaded = v; account._emitStatus(); }, v);
+      const look = () => page.evaluate(() => { const w = document.getElementById('cloud-warn'), r = w.getBoundingClientRect(); return { shown: w.checkVisibility(), text: w.textContent, inScreen: r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight, coins: document.getElementById('coins').textContent }; });
+      await set(true);
+      const on = await look();
+      assert.ok(on.shown && on.inScreen, 'bandeau visible dans l’écran : ' + JSON.stringify(on));
+      assert.ok(on.text.includes(WARN[lang][0]) && on.text.includes(WARN[lang][1]), 'texte (' + lang + ') : ' + on.text);
+      assert.equal(on.coins, '◆ —', 'les pièces ne sont pas présentées comme « 0 »');
+      await set(false);
+      const off = await look();
+      assert.ok(!off.shown && /^◆ \d+$/.test(off.coins), 'bandeau retiré, pièces revenues : ' + JSON.stringify(off));
+      await ctx.close();
+    });
+  }
 } finally {
   await browser.close(); server.kill();
   console.log(failures ? `\n${failures} échec(s)` : '\nrecette P3 : tout est vert');

@@ -4,7 +4,7 @@ import { defaultKeys, defaultPad } from '../input.js';
 import { GarageSession } from '../garage.js';
 import { profile, saveProfile, addCoins, grantGift } from '../profile.js';
 import { $ } from '../dom.js';
-import { checkPseudo } from '../account.js';
+import { checkPseudo, account } from '../account.js';
 import { clearRecords } from '../storage.js';
 import { fovText } from './shared.js';
 import { GAME_NAME } from '../version.js';
@@ -198,6 +198,7 @@ export const wiringMethods = {
       case 'back': { const p = this._lastPanel; this.showScreen('menu'); if (p) this._menuSub(p); break; }
       case 'new-track': this.openEditor({ name: 'Mon circuit', code: null, fresh: true }); break;
       case 'resume': if (s && s.resume) s.resume(); break;
+      case 'cloud-retry': account.sync().catch(() => { /* l'état affiché suit la synchronisation (onStatus) */ }); break;
       case 'pause-respawn': if (s && s.resume && s.respawn) { s.resume(); s.respawn(true); } break;      // (0.15.0) pause : retour au checkpoint
       case 'pause-camera': if (s && s.cycleCamera) { s.cycleCamera(); this.syncPauseQuick(); } break;
       case 'restart': if (s && s.opts && s.opts.chain) { this.ui.hideOverlay('pause'); this.restartChain(); } else if (s && s.restart) { this.ui.hideOverlay('pause'); s.restart(); } break;      // (enchaînement : tout, à la manche 1)

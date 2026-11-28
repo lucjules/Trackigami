@@ -597,6 +597,7 @@ const NO_WEBGL = 'Ce navigateur n’a pas pu démarrer la 3D (WebGL 2). Active l
     app.start();
     account.onNotice = (msg) => app.ui.flash(msg, 6);      // l'espace de l'appareil ne suffit pas à la sauvegarde du compte (TECH-007) : le joueur le sait
     online.onNotice = (msg) => app.ui.flash(msg, 6);      // une nouvelle identité d'invité n'est jamais créée en silence (TECH-026)
+    account.onStatus(() => app.refreshCloudWarn());        // REC-016 : l'état affiché suit la synchronisation réelle (progression du compte non chargée = bandeau et « ◆ — », jamais un profil vide comme à jour)
     onProfileChange(() => app.ui.updateCoins());          // un autre onglet a écrit le profil (TECH-027) : les pièces affichées suivent
     window.addEventListener('storage', (e) => {            // un autre onglet a écrit les réglages (REC-011) : on reprend ce que cet onglet n'a pas changé et on l'applique
       if (e.key !== settingsStorageKey()) return;

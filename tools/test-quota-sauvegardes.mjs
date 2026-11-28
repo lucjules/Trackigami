@@ -119,6 +119,35 @@ await test('quota si petit que même le profil ne tient pas : statut « erreur �
   await account.sync();
   assert.equal(account.status, 'ok'); assert.equal(profile().coins, 777); assert.equal(account.note, '');
 });
+await test('REC-016 : quand la progression du compte ne tient pas sur l\'appareil, « cloudNotLoaded » le dit (état affiché = état réel) ; il retombe après une synchronisation réussie', async () => {
+  await newCloudAccount('Quo_16', bigCloud());
+  const d = boot('Q16');
+  const real = d.local.setItem.bind(d.local);
+  d.local.setItem = (k, v) => { if (k.startsWith('shardwayacct.') && String(v).length > 60) throw new Error('QuotaExceededError'); real(k, v); };
+  const seen = [];
+  const off = account.onStatus((a) => seen.push([a.status, a.cloudNotLoaded]));
+  account.onNotice = () => {};
+  await account.signIn('Quo_16', 'motdepasse1').catch(() => {});
+  await advance(15_000);
+  assert.equal(account.status, 'error');
+  assert.equal(account.cloudNotLoaded, true, 'le profil local (0 ◆) n\'est pas la progression du compte : l\'interface doit pouvoir le dire');
+  assert.ok(seen.some(([st, un]) => st === 'error' && un === true), 'les abonnés sont prévenus quand l\'état change : ' + JSON.stringify(seen));
+  d.local.setItem = real;
+  await account.sync();
+  assert.equal(account.status, 'ok');
+  assert.equal(account.cloudNotLoaded, false, 'plus de bandeau une fois la progression chargée');
+  assert.equal(profile().coins, 777);
+  assert.ok(seen.some(([st, un]) => st === 'ok' && un === false));
+  off(); account.onNotice = null;
+});
+await test('REC-016 : compte hors ligne ou en erreur de réseau (progression locale complète) : cloudNotLoaded reste faux (pas de fausse alerte)', async () => {
+  await newCloudAccount('Quo_17', bigCloud());
+  boot('Q17').local.quota = Infinity;
+  await account.signIn('Quo_17', 'motdepasse1');
+  await advance(15_000);
+  assert.equal(account.status, 'ok');
+  assert.equal(account.cloudNotLoaded, false);
+});
 await test('la progression du compte ne se perd pas dans le cloud : une copie locale allégée ne réécrit JAMAIS le cloud avec moins (fantômes et commandes du cloud intacts)', async () => {
   const data = bigCloud();
   const uid = await newCloudAccount('Quo_03', data);
