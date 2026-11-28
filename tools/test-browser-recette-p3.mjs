@@ -331,6 +331,89 @@ try {
       await ctx.close();
     });
   }
+
+  // ───────────── REC-007 à REC-010 : anglais et espagnol, réseau coupé (la page refuse les requêtes vers le serveur) : plus de français dans les textes relevés, formats de la langue ─────────────
+  const { looksFrench } = await import('../js/i18n.js');
+  const frenchIn = (page, sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.innerText || '').join('\n'), sel);
+  const FR_ERR = /course a été interrompue|dernier checkpoint|Serveur injoignable|Pas de connexion internet|Incident :|Une erreur est survenue|Classement indisponible|Communauté indisponible|Défi du|Très facile|Très difficile/;
+  for (const lang of ['en', 'es']) {
+    await test(`REC-007/008/010 fiche d'un circuit et du défi du jour, ${lang}, hors ligne : erreurs réseau, libellés, décimale et date dans la langue`, async () => {
+      const { ctx, page } = await open('kb', lang, { enter: true });
+      await page.evaluate(() => window.copytrack.quality.apply('ultrapotato'));
+      await openHub(page);
+      await page.waitForFunction(() => /\S/.test(document.getElementById('hub-board').textContent), null, { timeout: 15000 });
+      await sleep(1500);
+      const board = await frenchIn(page, '#hub-board');
+      assert.ok(!FR_ERR.test(board), `message d’erreur réseau resté en français : ${board.slice(0, 200)}`);
+      const facts = await frenchIn(page, '#hub-facts');
+      if (lang === 'en') assert.ok(!/\d,\d+ km/.test(facts) && /\d\.\d+ km/.test(facts), `la distance doit s’écrire 2.9 km en anglais : ${facts.slice(0, 200)}`);
+      else assert.ok(/\d,\d+ km/.test(facts), `la distance garde la virgule en espagnol : ${facts.slice(0, 200)}`);
+      // Défi du jour
+      await page.evaluate(() => window.copytrack.openDailyHub('menu'));
+      await page.waitForFunction(() => !document.getElementById('race-hub').classList.contains('hidden') && /\d{4}/.test(document.getElementById('hub-sub').textContent), null, { timeout: 15000 });
+      const sub = await page.evaluate(() => document.getElementById('hub-sub').textContent + ' | ' + document.getElementById('hub-name').textContent);
+      if (lang === 'en') assert.ok(/\d{1,2} [A-Z][a-z]{2,4} \d{4}/.test(sub) && !/\d\/\d/.test(sub), `date en lettres attendue en anglais : ${sub}`);
+      assert.ok(!/Défi du/.test(sub), `« Défi du … » resté en français : ${sub}`);
+      await ctx.close();
+    });
+    await test(`REC-007 toasts d'erreur de course, ${lang} : « Incident… » puis « Une erreur est survenue… » traduits`, async () => {
+      const { ctx, page } = await open('kb', lang, { enter: true });
+      await page.evaluate(() => window.copytrack.quality.apply('ultrapotato'));
+      await page.evaluate(() => window.copytrack.playBuiltin(0));
+      await page.waitForFunction(() => window.copytrack.session && window.copytrack.session.state === 'racing', null, { timeout: 30000, polling: 100 });
+      const toastText = () => page.evaluate(() => document.getElementById('toast').textContent);
+      await page.evaluate(() => { const S = window.copytrack.session; const real = S.update.bind(S); window.__real = real; S.update = () => { throw new Error('panne simulée'); }; });
+      await page.waitForFunction(() => /\S/.test(document.getElementById('toast').textContent), null, { timeout: 8000, polling: 50 });
+      const t1 = await toastText();
+      assert.ok(!FR_ERR.test(t1) && (lang !== 'en' || !looksFrench(t1)), `toast resté en français : ${t1}`);
+      await page.waitForFunction(() => window.copytrack.mode !== 'race' || /interrompue|stopped|interrumpido|interrumpid/i.test(document.getElementById('toast').textContent), null, { timeout: 8000, polling: 50 });
+      const t2 = await toastText();
+      assert.ok(!FR_ERR.test(t2) && (lang !== 'en' || !looksFrench(t2)), `toast d’arrêt resté en français : ${t2}`);
+      for (let i = errors.length - 1; i >= 0; i--) if (/panne simulée/.test(errors[i])) errors.splice(i, 1);      // (l'exception est provoquée exprès : la boucle de jeu la signale dans la console)
+      await ctx.close();
+    });
+    await test(`REC-009 éditeur, ${lang} : messages de pose, « Nouveau circuit ? », aide, publication : aucun mot français`, async () => {
+      const { ctx, page } = await open('kb', lang, { enter: true });
+      await page.evaluate(async () => {
+        const { scriptTrack } = await import('/js/track.js');
+        await window.copytrack.openEditor({ code: scriptTrack('Mon circuit', 'start', { l: 8 }).encode(), name: 'Mon circuit' });
+      });
+      await page.waitForFunction(() => window.copytrack.session && window.copytrack.session.kind === 'editor', null, { timeout: 30000, polling: 100 });
+      await page.evaluate(() => window.copytrack.ui.closeModal()); await sleep(400);
+      const seen = [];
+      const grab = async () => { const t = await page.evaluate(() => document.getElementById('toast').textContent); if (t) seen.push(t); };
+      await page.evaluate(() => { const ed = window.copytrack.session; ed.setTool('straight'); ed.extend(); }); await sleep(300); await grab();
+      await page.evaluate(() => { const ed = window.copytrack.session; ed.setTool('finish'); ed.extend(); }); await sleep(300); await grab();
+      await page.evaluate(() => { window.copytrack.session.extend(); }); await sleep(300); await grab();      // (« n'a pas d'extrémité libre »)
+      assert.ok(seen.length >= 2, 'des messages de l’éditeur ont été vus : ' + JSON.stringify(seen));
+      for (const t of seen) assert.ok((lang !== 'en' || !looksFrench(t)) && !/posée|extrémité|Aucune pièce/.test(t), `message de l’éditeur en français : ${t}`);
+      const help = await page.evaluate(async () => { window.copytrack.helpModal(); return document.getElementById('modal').innerText; });
+      assert.ok(!/Touches modifiables/.test(help), `aide : ${help.slice(0, 200)}`);
+      await ctx.close();
+    });
+  }
+
+  // REC-008 : libellés d'écran relevés par la recette (menu, Modes, tutoriel tactile, garage) : aucun reste de français en anglais ni en espagnol.
+  const REC008 = /nouveau\b|Finir sans|Franchir l|réception parfaite|code joueur|Boutons [▲◀]|Terminer 10|\(toi\)|Manche \d|non vérifié|Échap \/ P|Sphère|Cône|Noël|Père Noël|Défi du/;
+  for (const lang of ['en', 'es']) {
+    await test(`REC-008 libellés d'écran, ${lang} : menu, Modes, tutoriel sur téléphone, garage (effets, collections, atelier)`, async () => {
+      const { ctx, page } = await open('land', lang, { enter: true });
+      await page.evaluate(() => window.copytrack.quality.apply('ultrapotato'));
+      const texts = [];
+      const text = (sel) => page.evaluate((sel) => document.querySelector(sel).innerText, sel);
+      await page.evaluate(() => document.querySelector('#menu [data-action="sub-play"]').click()); await sleep(300);
+      texts.push(['menu Jouer', await text('#menu-sub-play')]);
+      await page.evaluate(() => document.querySelector('#menu-sub-play [data-action="back"], #menu [data-action="back"]').click()).catch(() => {});
+      await page.evaluate(() => window.copytrack.modesMenu()); await sleep(500);
+      texts.push(['Modes', await text('#modal')]); await page.evaluate(() => window.copytrack.ui.closeModal());
+      await page.evaluate(() => window.copytrack.tutorial(0)); await sleep(400);
+      texts.push(['tutoriel', await text('#modal')]); await page.evaluate(() => window.copytrack.ui.closeModal());
+      await page.evaluate(() => window.copytrack.openGarage()); await page.waitForFunction(() => window.copytrack.mode === 'garage', null, { timeout: 15000 });
+      for (const cat of ['collections', 'studio']) { await page.evaluate((c) => window.copytrack.session.setCat(c), cat); await sleep(400); texts.push(['garage ' + cat, await text('#garage')]); }
+      for (const [where, t] of texts) assert.ok(!REC008.test(t), `${where} : reste de français : ${(REC008.exec(t) || [''])[0]} dans « ${t.replace(/\s+/g, ' ').slice(0, 160)} »`);
+      await ctx.close();
+    });
+  }
 } finally {
   await browser.close(); server.kill();
   console.log(failures ? `\n${failures} échec(s)` : '\nrecette P3 : tout est vert');

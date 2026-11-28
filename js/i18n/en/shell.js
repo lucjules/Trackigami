@@ -1,6 +1,6 @@
 // Dictionnaire anglais — l'enveloppe du jeu : accueil, menus, profil, options, commandes, fenêtres communes.
 // Clé = texte français affiché ; voir js/i18n.js pour la syntaxe (modèles à trous {x}, {x:t}, valeurs fonction, clés HTML).
-import { plural } from '../../i18n.js';
+import { plural, enDay } from '../../i18n.js';
 
 export default {
   // ---------------------------------------------------------------- accueil
@@ -167,7 +167,7 @@ export default {
   'Classement en ligne': 'Online leaderboard',
   'Classement du jour': 'Today’s leaderboard',
   'Un nouveau circuit chaque jour, le même pour tout le monde.': 'A new track every day, the same for everyone.',
-  'Défi du {d}': 'Challenge of {d}',
+  'Défi du {d}': (v) => `Challenge of ${enDay(v.d)}`,      // (la date en lettres : REC-010)
   'Défi du jour : {name:t}': 'Daily challenge: {name:t}',
   '· {n:w} pièces': '· {n} pieces',
   '{n:w} pièces': '{n} pieces',
@@ -357,8 +357,9 @@ export default {
   'Boutons ▲ / ▼ à droite': 'Buttons ▲ / ▼ on the right',
   'Boutons ◀ ▶ à gauche': 'Buttons ◀ ▶ on the left',
   'Passe les <b>checkpoints</b> puis l\'<b>arrivée</b>, le plus vite possible.': 'Go through the <b>checkpoints</b> then the <b>finish</b>, as fast as you can.',
-  '{a} : accélérer / freiner': '{a}: accelerate / brake',
+  '{a:t} : accélérer / freiner': '{a}: accelerate / brake',      // ({a:t} : sur téléphone, « Boutons ▲ / ▼ à droite » est traduit aussi : REC-008)
   '{a} / {b} : tourner': '{a} / {b}: steer',
+  '{a:t} : tourner': '{a}: steer',
   'Manette : gâchettes et stick gauche': 'Gamepad: triggers and left stick',
   '<b>Dérapage</b> : freine en virage, garde le volant.': '<b>Drifting</b>: brake in a turn, keep steering.',
   '<b>Mini-turbo</b> : une longue glisse donne une poussée.': '<b>Mini-turbo</b>: a long slide gives a push.',
@@ -508,5 +509,18 @@ export default {
   'Inclinaison activée : tiens le téléphone comme pour jouer, puis appuie sur « Calibrer ».': 'Tilt steering on: hold the phone as you will play, then press “Calibrate”.',
   'Active d’abord l’inclinaison et attends une mesure du capteur.': 'Turn tilt steering on first and wait for a sensor reading.',
   'Calibré : la position actuelle du téléphone est le « tout droit ».': 'Calibrated: the phone\'s current position is now “straight ahead”.',
+  // ---- recette de stabilisation, REC-007 à REC-010 (textes restés en français)
+  '{n:w} km': '{n} km',                                  // (la virgule décimale devient un point en anglais : js/i18n.js, REC-010)
+  '≈ {n:w} km': '≈ {n} km',
+  '{n:w} km': '{n} km',                                  // (la virgule décimale devient un point en anglais : js/i18n.js, REC-010)
+  '≈ {n:w} km': '≈ {n} km',
+  'nouveau': 'new',
+  'code joueur, import, export': 'player code, import, export',
+  'Échap / P': 'Esc / P',
+  '(toi)': '(you)',
+  'non vérifié': 'unverified',
+  'Manche {a:w}/{b:w}': 'Round {a}/{b}',
+  'Incident : retour au dernier checkpoint.': 'Incident: back to the last checkpoint.',
+  'Une erreur est survenue : la course a été interrompue.': 'Something went wrong: the race was stopped.',
 };
 

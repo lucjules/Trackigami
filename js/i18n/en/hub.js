@@ -1,9 +1,11 @@
 // Dictionnaire anglais — Race Hub (fiche d'un circuit), classement à onglets, favoris, course rapide (Trackigami Evolution, 0.9.26).
 
+import { enDay } from '../../i18n.js';
+
 export default {
   // ---------------------------------------------------------------- en-tête, favoris
   'Carrière · Circuit {n:w}': 'Career · Track {n}',
-  'Défi du jour · {d:w}': 'Daily challenge · {d}',
+  'Défi du jour · {d:w}': (v) => `Daily challenge · ${enDay(v.d)}`,      // (la date en lettres : REC-010)
   'Communauté · par {name}': 'Community · by {name}',
   '☆ Favori': '☆ Favourite',
   '★ Favori': '★ Favourite',
@@ -401,7 +403,8 @@ export default {
   'Un duel dure 24 h : chacun court quand il veut, son meilleur temps compte. Plus rapide gagne ; égalité parfaite : nul ; aucun temps : annulé.': 'A duel lasts 24 h: each races whenever they like, the best time counts. Fastest wins; a perfect tie is a draw; no time: void.',
   'Tournois privés': 'Private tournaments', 'Aucun tournoi.': 'No tournament.', 'terminé': 'over', 'terminé · ma place : {n}': 'over · my place: {n}', 'jusqu’au {d} · code {c}': 'until {d} · code {c}',
   '{n} pilote': '{n} driver', '{n} pilotes': '{n} drivers', 'Code du tournoi': 'Tournament code', 'Nom du tournoi': 'Tournament name', 'Circuit du tournoi': 'Tournament track', 'Durée': 'Duration',
-  '{n} jour': '{n} day', '{n} jours': '{n} days', 'Créer': 'Create', 'Personne inscrit.': 'Nobody signed up.',
+  '{n:w} jour': '{n} day', '{n:w} jours': '{n} days',      // ({n:w} : un nombre ; sans cela le modèle avalait « 🔒 Terminer 10 mutations du jour » → « … du day », REC-008)
+  'Créer': 'Create', 'Personne inscrit.': 'Nobody signed up.',
   'Défi envoyé : 24 h pour courir.': 'Challenge sent: 24 h to race.', 'Inscrit au tournoi.': 'Signed up for the tournament.', 'Tournoi créé : partage le code {c}.': 'Tournament created: share the code {c}.',
   'Ce circuit a changé depuis : la compétition ne peut plus s’y courir.': 'This track has changed since: the competition can no longer be raced on it.',
   'Un compte est nécessaire pour les duels.': 'You need an account for duels.', 'On ne défie que ses amis.': 'You can only challenge your friends.',

@@ -105,6 +105,7 @@ test('langue au premier lancement : un joueur existant garde le français, un no
 
 // ------------------------------------------------------------------------------------------------ dictionnaire
 const { default: en, PARTS } = await import('../js/i18n/en.js');
+const { default: es } = await import('../js/i18n/es.js');
 
 console.log('Dictionnaire anglais');
 const holes = (s) => [...String(s).matchAll(/\{(\w+)(?::[tw]+)?\}/g)].map((m) => m[1]);
@@ -241,5 +242,63 @@ test('rendus fréquents : infobulles « Nom (touche) : description », touches, 
   assert.equal(I.translate(`${GAME_NAME} · un jeu de course original · propulsé par three.js`), `${GAME_NAME} · an original racing game · powered by three.js`);
   assert.equal(I.translate(`Bienvenue dans ${GAME_NAME} !`), `Welcome to ${GAME_NAME}!`);
 });
+
+console.log('Recette de stabilisation (REC-007 à REC-010)');
+test('REC-007 : un message d\u2019erreur réseau inséré sans son point final devant celui du modèle est traduit (« Classement indisponible : … »)', () => {
+  reset('en'); I.register(en);
+  assert.equal(I.translate('Classement indisponible : Serveur injoignable (connexion internet ?).'), 'Leaderboard unavailable: Server unreachable (internet connection?).');
+  assert.equal(I.translate('Classement indisponible : Pas de connexion internet.'), 'Leaderboard unavailable: No internet connection.');
+  assert.equal(I.translate('Communauté indisponible : Pas de connexion internet.'), 'Community unavailable: No internet connection.');
+  assert.equal(I.translate(' : Pas de connexion internet.'), ' : No internet connection.', 'le texte qui suit un élément en gras');
+  assert.equal(I.translate('Incident : retour au dernier checkpoint.'), 'Incident: back to the last checkpoint.');
+  assert.equal(I.translate('Une erreur est survenue : la course a été interrompue.'), 'Something went wrong: the race was stopped.');
+});
+test('REC-008 : décorations (emoji, ✓, +) et listes à points médians autour d\u2019éléments traduits ; le français et les inconnus restent', () => {
+  reset('en'); I.register(en);
+  assert.equal(I.translate('🎯 Finir sans réapparition'), '🎯 Finish without respawning');
+  assert.equal(I.translate('★ Finir en moins de 50.5 s ✓'), '★ Finish in under 50.5 s ✓');
+  assert.equal(I.translate('+ Sphère'), '+ Sphere');
+  assert.equal(I.translate('🔒 Terminer 10 mutations du jour'), '🔒 Finish 10 mutations of the day', 'le modèle « {n} jour » n\u2019avale plus la phrase');
+  assert.equal(I.translate('3 jours'), '3 days');
+  assert.equal(I.translate('Noël · 0/4'), 'Christmas · 0/4');
+  assert.equal(I.translate('Bonnet de Père Noël · Sapins · Rouge Noël · Neige'), 'Santa hat · Fir trees · Christmas red · Snow');
+  assert.equal(I.translate('● connecté · 2 ms'), '● connected · 2 ms', 'un morceau sans traduction (2 ms) reste tel quel');
+  assert.equal(I.translate('nouveau'), 'new');
+  assert.equal(I.translate('Zzz inconnu · Neige'), 'Zzz inconnu · Snow');
+  assert.equal(I.translate('🎯 Texte sans traduction'), '🎯 Texte sans traduction');
+  assert.equal(I.hasTranslation('🎯 Finir sans réapparition'), false, 'la couverture (hasTranslation) ne compte pas ces repli : les scripts de couverture restent stricts');
+  reset('es'); I.register(es);
+  assert.equal(I.translate('🎯 Finir sans réapparition'), '🎯 Terminar sin reaparecer');
+  assert.equal(I.translate('nouveau'), 'nuevo');
+  assert.equal(I.translate('(toi)'), '(tú)');
+});
+test('REC-009 : messages de l\u2019éditeur et de la publication traduits (anglais et espagnol), y compris le nom par défaut « Mon circuit »', () => {
+  for (const [lang, dict, expect] of [['en', en, ['Straight placed', 'Finish placed', '🌐 Publish', 'New track?', 'No piece to extend: place the start first.', 'Finish has no free end (already connected, or finish).', 'Keys can be changed in Settings › Controls.', 'Very easy']],
+    ['es', es, ['Recta colocada', 'Meta colocada', '🌐 Publicar', '¿Nuevo circuito?', 'Ninguna pieza que prolongar: coloca primero la salida.', 'Meta no tiene extremo libre (ya conectada, o meta).', 'Teclas modificables: Ajustes › Controles.', 'Muy fácil']]]) {
+    reset(lang); I.register(dict);
+    const got = ['Ligne droite posée', 'Arrivée posée', '🌐 Publier', 'Nouveau circuit ?', 'Aucune pièce où prolonger : pose d\'abord le départ.', 'Arrivée n\'a pas d\'extrémité libre (déjà raccordée, ou arrivée).', 'Touches modifiables : Paramètres › Commandes.', '◆◇◇◇◇ Très facile'].map((x) => I.translate(x));
+    assert.deepEqual(got.map((g, i) => (i === 7 ? g.replace('◆◇◇◇◇ ', '') : g)), expect, lang);
+    assert.ok(!I.translate('✔ Vérifié (00:08.617) : médailles déduites de ton temps. Copie le code ou le lien de « Mon circuit ».').includes('Mon circuit'), lang + ' : nom par défaut');
+    assert.ok(!I.translate('Ton temps <b>00:08.6</b> devient la médaille <b>cristal</b> de « Mon circuit ».').includes('Mon circuit'), lang + ' : nom par défaut (médaille)');
+  }
+  reset('en'); I.register(en);
+  assert.ok(I.translate('✔ Vérifié (00:08.617) : médailles déduites de ton temps. Copie le code ou le lien de « Ma piste perso ».').includes('Ma piste perso'), 'le nom choisi par le joueur n\u2019est pas touché');
+});
+test('REC-010 : format selon la langue : virgule décimale et date', () => {
+  reset('fr'); I.register(en);
+  assert.equal(I.translate('2,9 km'), '2,9 km', 'le français ne change pas');
+  reset('en'); I.register(en);
+  assert.equal(I.translate('2,9 km'), '2.9 km');
+  assert.equal(I.translate('≈ 3,0 km'), '≈ 3.0 km');
+  assert.equal(I.translate('Distance de course'), 'Race distance');
+  assert.equal(I.translate('1,25 s dans les zones de freinage'), '1.25 s in the braking zones');
+  assert.equal(I.translate('Défi du jour · 25/11/2026'), 'Daily challenge · 25 Nov 2026', 'jour mois (lettres) année : ni 25/11 ambigu, ni mois/jour américain');
+  assert.equal(I.translate('Défi du 05/03/2026'), 'Challenge of 5 Mar 2026');
+  assert.equal(I.enDay('pas une date'), 'pas une date');
+  reset('es'); I.register(es);
+  assert.equal(I.translate('2,9 km'), '2,9 km', 'l\u2019espagnol garde la virgule');
+  assert.equal(I.translate('Défi du jour · 25/11/2026'), 'Reto del día · 25/11/2026');
+});
+reset('en'); I.register(en);      // (les tests qui suivent attendent l'anglais)
 
 finish('Tous les tests i18n passent.');

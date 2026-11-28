@@ -3,7 +3,7 @@
 
 export default {
   'Carrière · Circuit {n:w}': 'Trayectoria · Circuito {n}',
-  'Défi du jour · {d:w}': 'Reto del día · {d}',
+  'Défi du jour · {d:w}': (v) => `Reto del día · ${v.d}`,
   'Communauté · par {name}': 'Comunidad · por {name}',
   '☆ Favori': '☆ Favorito',
   '★ Favori': '★ Favorito',
@@ -557,8 +557,8 @@ export default {
   'Nom du tournoi': 'Nombre del torneo',
   'Circuit du tournoi': 'Circuito del torneo',
   'Durée': 'Duración',
-  '{n} jour': '{n} día',
-  '{n} jours': '{n} días',
+  '{n:w} jour': '{n} día',
+  '{n:w} jours': '{n} días',
   'Créer': 'Crear',
   'Personne inscrit.': 'Nadie inscrito.',
   'Défi envoyé : 24 h pour courir.': 'Desafío enviado: 24 h para correr.',
