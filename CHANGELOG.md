@@ -11,7 +11,8 @@ multijoueurs y sont liés. Une version qui change `PHYS_VER` impose de **redépl
 **`PHYS_VER` reste 39, `NET_VER` reste 5.** Aucun code du jeu modifié.
 
 - **`test-chain`, « budget processeur »** : il mesurait l'horloge murale ; sur la CI, où `npm test` lance 167 fichiers en parallèle, il comptait aussi le temps des autres tests et a échoué une fois sur `main` (#115). Il mesure maintenant le temps processeur du fil principal (`process.threadCpuUsage`, celui qui rejoue la course comme dans la fonction serveur) : ~600 ms estimées au pire seul, ~920 ms avec 8 copies en parallèle, pour une limite de 2 000 ms.
-- **Production, 28 novembre 2026** : les 333 amorces officielles (`tools/seed-officiels.mjs`, physique 39) sont envoyées dans `official_runs` (voir le journal de `supabase/MIGRATIONS.md`).
+- **Production, 28 novembre 2026** (journal de `supabase/MIGRATIONS.md`) : les 333 amorces officielles sont envoyées dans `official_runs` ; les étapes SQL **21** (code de secours : elle n'avait jamais été appliquée, la récupération de compte ne pouvait pas marcher) et **24** (fiche publique) sont appliquées, `verify-prod.sql` sans aucun écart ; `submit-score` redéployée (v41, `submit-chain` en ligne, `check-deployed` sans écart).
+- **`verification-base.yml`** : plus d'écart « attendu » (l'étape 20 est appliquée et vérifiée) : un écart sur la lisibilité des colonnes redevient un vrai signal.
 
 ## Bêta 0.31.3 — `main` de nouveau verte après la 0.31.2 : écran d'arrivée en paysage, traduction des blocs HTML, tutoriel du premier lancement, test « moteurs »
 

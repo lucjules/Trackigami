@@ -16,6 +16,8 @@ Reste signalé par Supabase, voulu : fonctions `security definer` appelables (c'
 règle RLS (fermées à tous) ; à faire par l'éditeur : la protection contre les mots de passe divulgués.
 Les paragraphes historiques plus bas (« rien n'a été exécuté sur la production ») datent d'avant ce constat.
 
+**État au soir du 28 novembre 2026 (vérifié)** : `verify-prod.sql` sans aucun `MANQUE` ni `ÉCART` (étapes 1 à 24, 15b comprise) ; `submit-score` v41 identique au dépôt (0.31.3), `account-recovery` identique, `ice` répond ; 333 amorces. Détail dans le journal ci-dessous. Le constat qui suit date du même jour, AVANT ces opérations.
+
 **Constat du 28 novembre 2026** (lecture seule : `node tools/check-deployed.mjs` et liste du schéma exposé par PostgREST ; ne remplace PAS `verify-prod.sql`, ni les droits ni le contenu des tables n'ont été vérifiés ainsi) :
 - `submit-score` répond `PHYS_VER` 39 (le paragraphe « À faire » ci-dessous est donc fait), mais son **empreinte de build (`53a0c8d652005072`) n'est pas celle du dépôt** et elle n'annonce pas l'action `submit-chain` (0.24.0, COMPLETE-014) : **à redéployer**. Le workflow `déploiement` échouait à chaque fusion depuis #101 (CI rouge, corrigée en 0.31.1) : il n'a rien déployé depuis ;
 - `account-recovery` déployée, empreinte identique au dépôt ; `ice` répond 401 sans session (attendu) ;
@@ -370,7 +372,12 @@ L'ancienne fonction `ice` ne demande rien à l'étape 15 : elle peut rester.
 |---|---|---|
 | 1 | Amorces officielles : `node tools/seed-officiels.mjs --out amorces.json` (333 amorces, physique 39, empreinte `5e652811aa9e2903` ; non retenues : bronze d'« apesanteur », « montecharge », « plateaux », trop loin du seuil), puis `--send --dry` (333 revérifiées, rien envoyé), puis `--send` | `official_runs` : 333 lignes, toutes en `phys_ver` 39 (comptage par l'API REST) |
 
-**Pas fait, faute d'un jeton d'administration valide** (le jeton fourni pour `api.supabase.com` est refusé : « JWT could not be decoded ») : l'étape 24 (`player_card` absente) et le redéploiement de `submit-score` (empreinte en ligne `53a0c8d652005072`, dépôt différent, pas de `submit-chain`).
+| 2 | `verify-prod.sql` (lecture seule, API d'administration Supabase avec le jeton personnel du propriétaire) | 78 lignes ; 3 `MANQUE` : **étape 21 jamais appliquée** (tables et fonctions du code de secours absentes alors que `account-recovery` était déployée : « J'ai perdu mon mot de passe » ne pouvait pas marcher) et étape 24 |
+| 3 | `etape21-recuperation.sql` puis `etape24-fiche-joueur.sql` (relançables, aucune donnée supprimée) | réponses 201 ; `verify-prod.sql` relancé : **aucun `MANQUE` ni `ÉCART` sur 78 lignes** ; info : 9 comptes sur 9 sans code de secours (le jeu le leur proposera) |
+| 4 | `npm run build:function` (aucune différence avec le dépôt), puis `supabase@2.122.1 functions deploy submit-score --use-api` | `check-deployed.mjs` : **aucun écart constaté** (empreinte `2094b8726ad7aa56` identique, actions `submit`, `publish-track`, `submit-chain`, `physVer` 39) ; `submit-score` v41, `verify_jwt` toujours activé ; `ice` (v10) et `account-recovery` (v1, empreinte identique) non touchées |
+| 5 | Lectures de contrôle (clé publique) : `rpc/player_card` sur un joueur existant, `official_runs` | 200 et fiche complète ; amorces lisibles |
+
+**Toujours manquant pour le déploiement automatique** : les secrets GitHub `SUPABASE_ACCESS_TOKEN` (environnement `production`) et `SUPABASE_DB_URL` n'existent pas ; le workflow `déploiement` échouera à l'étape « serveur » tant qu'ils ne sont pas créés (Settings › Environments › production, et Settings › Secrets › Actions).
 
 **Pas encore fait** : l'étape 15b (voir l'ordre : après la mise en ligne du jeu 0.9.58) ; les circuits publiés avant l'étape 15 (14 sur 14) gardent un temps auteur **non vérifié** jusqu'à ce que leur auteur les republie.
 
