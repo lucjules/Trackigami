@@ -131,7 +131,10 @@ function lookup(key, depth = 0, strict = false) {
 // Jamais utilisé pour décider qu'un texte est « couvert » (hasTranslation reste strict) : seulement pour ne pas laisser du français là où chaque élément a sa traduction.
 const DECO_PREFIX = /^[\p{S}\s:]+/u, DECO_SUFFIX = /[\p{S}\s:]+$/u;      // (symboles, espaces, deux-points : « : Pas de connexion internet. » est le texte qui suit un élément en gras)
 function lookupComposite(key, depth) {
-  if (depth >= 2) return null;
+  // (0.31.3) jamais sur un bloc HTML (« ⛵ Départ en bateau<small …>Défi extrême…</small> », traduit d'un bloc par le traducteur DOM) : une fois le symbole retiré,
+  // un modèle à trou (« Départ en {v:t} ») avalait le balisage comme valeur → « ⛵ Start as bateau<small>Défi extrême…</small> ». Sans traduction de bloc, le DOM
+  // traduit chaque morceau séparément (« ⛵ Boat start », « Extreme challenge… »), comme avant la 0.31.2.
+  if (depth >= 2 || key.includes('<')) return null;
   const pre = (DECO_PREFIX.exec(key) || [''])[0], rest = key.slice(pre.length);
   const suf = (DECO_SUFFIX.exec(rest) || [''])[0], core = rest.slice(0, rest.length - suf.length);
   if ((pre || suf) && core && LETTER.test(core)) {
