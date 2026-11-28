@@ -297,6 +297,9 @@ function lan(ids, { code = 'ABC234' } = {}) {
       clock.t = Math.min(end, clock.t + step);
       for (const t of timers.filter((x) => x.at <= clock.t)) { timers.splice(timers.indexOf(t), 1); await t.fn(); }
       for (const r of rooms) if (!r.closed) r._cupTick();
+      // (0.31.3) les preuves d'identité lancées pendant ce pas (Web Crypto, en temps RÉEL) se terminent avant le pas suivant : sinon, sous la charge de « npm test »,
+      // l'horloge simulée filait sans elles (intérim ou retour de l'hôte pas encore prouvé : « Ben fait l'intérim », hostId 'b' au lieu de 'a', en échec une fois sur deux)
+      await settle();
     }
   };
   const spy = (r) => {
