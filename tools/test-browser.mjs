@@ -2537,7 +2537,9 @@ try {
       const tOpen = Date.now(), readAt = await A.evaluate((t) => (window.__resumeReadAt ? window.__resumeReadAt - t : 'jamais'), tBack);
       assert.equal(await A.evaluate(() => window.copytrack.room.selfId), aId, 'même identifiant (mémoire de la place âgée de ' + memAge + ' ms au départ du rechargement, relue ' + readAt + ' ms après ce départ, liaison ouverte après ' + (tOpen - tBack) + ' ms ; valable 20 000 ms)');
       assert.equal(await A.evaluate(() => window.copytrack.room.ident.commit), commit, 'même engagement : c\'est bien son secret');
-      await wait(A, () => window.copytrack.room.isHost === true, null, 20000);
+      // (un échec dit aussi depuis quand Ana était partie : au-delà de 20 s d'absence vue par Bea, sa place est rendue et elle revient comme une arrivante, sans le rôle d'hôte)
+      try { await wait(A, () => window.copytrack.room.isHost === true, null, 20000); }
+      catch (e) { throw new Error(e.message.split('\n')[0] + ' — Ana partie depuis ' + Math.round((Date.now() - t0) / 1000) + ' s (relue ' + readAt + ' ms après le rechargement, liaison ouverte après ' + (tOpen - tBack) + ' ms) ; Ana : ' + JSON.stringify(await brief(A)) + ' ; Bea : ' + JSON.stringify(await brief(B))); }
       await wait(B, (id) => window.copytrack.room.hostId === id && window.copytrack.room.isHost === false, aId, 20000);
       assert.equal(await B.evaluate((id) => window.copytrack.room.members.get(id).link, aId), 'open', 'Bea est de nouveau reliée à Ana');
       assert.equal(await B.evaluate(() => window.copytrack.room.meta.host), false, 'Bea retire son drapeau');

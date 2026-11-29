@@ -514,6 +514,11 @@ export class RaceSession {
     if (this.state === 'countdown') {
       let k;
       if (this.multi) {
+        // (0.31.4, TECH-089 d) la PREMIÈRE image de la course compile les shaders de la scène : sur un appareil lent, elle bloque la page plusieurs secondes. L'heure du
+        // GO était fixée juste avant elle ; le décompte s'écoulait pendant ce blocage et le joueur passait du chargement à la course sans voir « 3, 2, 1 » (constaté sur
+        // la CI : 220 ms de décompte, aucune image dessinée). Cette image est donc dessinée d'abord ; l'heure du GO se fixe à la suivante (et le décompte recommence
+        // à 3 s si le départ convenu est déjà trop proche, comme pour un chargement trop long).
+        if (this._goAt == null && !this._cdWarm) { this._cdWarm = true; this._netIdle(dt); return this.render(dt, 1); }
         // Départ commun : « GO » tombe à l'instant convenu avec l'hôte (3, 2, 1 à une seconde d'intervalle).
         const left = (this._startAt() - performance.now()) / 1000;
         k = left > 3 ? this.countShown : left > 2 ? 0 : left > 1 ? 1 : left > 0 ? 2 : 3;
