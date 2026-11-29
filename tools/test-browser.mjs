@@ -2579,7 +2579,9 @@ try {
   await test('aides à la conduite : course rangée dans « assisté » sans médailles, commandes effectives enregistrées ; animations réduites ; caméra libre', async () => {
     await app(() => { const A = window.copytrack; A.settings.aids = { autoGas: true, antiSpin: true }; A.saveSettings(); A.playBuiltin(0); });
     await waitApp(() => window.copytrack.session && window.copytrack.session.state === 'racing', null, 40000);
-    await page.waitForTimeout(1500);
+    // (0.31.4) 1,5 s de course SIMULÉE (180 pas de physique à 120 par seconde) et non 1,5 s d'horloge : sur la CI lente, la boucle ne simulait pas 1,5 s pendant ce
+    // temps et la voiture n'avait pas encore sa vitesse (3,1 m/s relevés). Même vérification ensuite.
+    await waitApp(() => window.copytrack.session.tick >= 180, null, 30000);
     const r = await app(() => { const S = window.copytrack.session; return { key: S.trackKey, medals: S.medals, aids: !!S.aids, thr: S.lastInput && S.lastInput.throttle, speed: S.phys.fwdSpeed }; });
     assert.match(r.key, /~v1\.as-1$/, 'catégorie « assisté »');
     assert.equal(r.medals, null, 'sans médailles');
