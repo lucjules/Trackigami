@@ -596,12 +596,14 @@ try {
   await test('rangement 0.12 sur téléphone (844 × 390) : le panneau est un tiroir, il se referme après un choix ; la vue reste dégagée', async () => {
     const { ctx, page } = await open(844, 390);
     const drawer = () => page.evaluate(() => { const r = document.getElementById('ed-palette').getBoundingClientRect(); return r.right > 60 && r.left < 70; });
+    // (0.31.4) le tiroir glisse (transition CSS) : on attend sa position finale jusqu'à 5 s au lieu de regarder après 300 ms fixes (trop court sur la CI lente)
+    const settle = (open) => page.waitForFunction((open) => { const r = document.getElementById('ed-palette').getBoundingClientRect(); return (r.right > 60 && r.left < 70) === open; }, open, { timeout: 5000, polling: 50 }).catch(() => {});
     assert.equal(await drawer(), false, 'fermé au départ');
     await page.click('#ed-tools [data-tool="pieces"]');
-    await page.waitForTimeout(300);
+    await settle(true);
     assert.equal(await drawer(), true, 'toucher l’outil actif ouvre le tiroir');
     await page.click('#ed-palette .lib-tile[data-fam="loop"]');
-    await page.waitForTimeout(300);
+    await settle(false);
     assert.equal(await drawer(), false, 'il se referme après le choix');
     assert.match(await ed(page, () => window.copytrack.session.tool), /^loop/);
     await ctx.close();
