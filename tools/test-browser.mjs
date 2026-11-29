@@ -2331,13 +2331,28 @@ try {
       await page.evaluate(() => { document.querySelector('input[name="mp-mode"][value="race"]').click(); const s = document.querySelector('.mp-track select'); s.value = s.options[1].value; s.dispatchEvent(new Event('change')); });
       await B.evaluate(() => window.copytrack.room.setReady(true)); await app(() => window.copytrack.room.setReady(true));
       await waitApp(() => { const r = window.copytrack.room.readyCount(); return r.ready === r.total; }, null, 10000);
+      // (b) chaque onglet note lui-même, toutes les 20 ms, ce qu'il voit pendant son décompte (durée, images dessinées, voitures reçues, prêtes, visibles) : un échec dit pourquoi
+      const watchCountdown = (p) => p.evaluate(() => {
+        const c = window.__cd = { seen: false, ms: 0, frames: 0, remotes: 0, ready: 0, after: null }; let t0 = null, f0 = 0;
+        const iv = setInterval(() => {
+          const A = window.copytrack, s = A.session;
+          if (!s || !s.cup) return;
+          if (s.state === 'countdown') {
+            const now = performance.now(), f = A.renderer.info.render.frame, rs = [...s.remote.values()];
+            if (t0 == null) { t0 = now; f0 = f; }
+            c.ms = Math.round(now - t0); c.frames = f - f0; c.remotes = rs.length; c.ready = Math.max(c.ready, rs.filter((rc) => rc.ready).length);
+            if (rs.some((rc) => rc.group.visible)) c.seen = true;
+          } else if (t0 != null || s.state === 'racing') { c.after = s.state; clearInterval(iv); }
+        }, 20);
+      });
+      await watchCountdown(page); await watchCountdown(B);
       await page.evaluate(() => document.querySelector('#modal-actions [data-mp="start"]').click());
       // (b) pendant le décompte (avant le GO), la voiture de l'autre est déjà sur la grille, des deux côtés
-      // (0.31.4 : condition testée toutes les 50 ms et non à chaque image : l'onglet de Bea, en arrière-plan sur une CI chargée, dessine peu d'images et le décompte
-      // ne dure que 3 s ; l'attente pouvait ne jamais regarder pendant le décompte)
-      const seenInCountdown = (p) => p.waitForFunction(() => { const s = window.copytrack.session; return s && s.cup && s.state === 'countdown' && [...s.remote.values()].some((rc) => rc.group.visible); }, null, { timeout: 20000, polling: 50 }).then(() => true, () => false);
-      const [a, b] = await Promise.all([seenInCountdown(page), seenInCountdown(B)]);
-      assert.ok(a && b, `pendant le décompte, chacun voit l'autre sur la grille (Ana : ${a}, Bea : ${b})`);
+      // (0.31.4 : condition relevée dans la page toutes les 20 ms et non à chaque image : l'onglet de Bea, en arrière-plan sur une CI chargée, dessine peu d'images et le
+      // décompte ne dure que 3 s ; l'attente pouvait ne jamais regarder pendant le décompte)
+      const cdDone = (p) => p.waitForFunction(() => window.__cd && (window.__cd.seen || window.__cd.after), null, { timeout: 30000, polling: 50 }).then(() => p.evaluate(() => window.__cd), () => p.evaluate(() => window.__cd));
+      const [a, b] = await Promise.all([cdDone(page), cdDone(B)]);
+      assert.ok(a.seen && b.seen, `pendant le décompte, chacun voit l'autre sur la grille (Ana : ${JSON.stringify(a)}, Bea : ${JSON.stringify(b)})`);
       await waitApp(() => window.copytrack.session.state === 'racing', null, 20000);
       await B.waitForFunction(() => window.copytrack.session.state === 'racing', null, { timeout: 20000 });
       await B.evaluate(() => window.copytrack.session._finish(30.0));
