@@ -2331,18 +2331,22 @@ try {
       await page.evaluate(() => { document.querySelector('input[name="mp-mode"][value="race"]').click(); const s = document.querySelector('.mp-track select'); s.value = s.options[1].value; s.dispatchEvent(new Event('change')); });
       await B.evaluate(() => window.copytrack.room.setReady(true)); await app(() => window.copytrack.room.setReady(true));
       await waitApp(() => { const r = window.copytrack.room.readyCount(); return r.ready === r.total; }, null, 10000);
-      // (b) chaque onglet note lui-même, toutes les 20 ms, ce qu'il voit pendant son décompte (durée, images dessinées, voitures reçues, prêtes, visibles) : un échec dit pourquoi
+      // (b) chaque onglet note lui-même, toutes les 20 ms (heure Date.now, commune aux onglets) : son décompte (début, GO, durée, images dessinées), les voitures reçues
+      // et prêtes, et le PREMIER instant où il voit l'autre (en décompte ou déjà en course) ; un échec dit pourquoi.
       const watchCountdown = (p) => p.evaluate(() => {
-        const c = window.__cd = { seen: false, ms: 0, frames: 0, remotes: 0, ready: 0, after: null }; let t0 = null, f0 = 0;
+        const c = window.__cd = { seen: null, cdFrom: null, go: null, ms: 0, frames: 0, remotes: 0, ready: 0 }; let f0 = 0;
         const iv = setInterval(() => {
-          const A = window.copytrack, s = A.session;
+          const A = window.copytrack, s = A.session, now = Date.now();
           if (!s || !s.cup) return;
+          const rs = [...s.remote.values()];
           if (s.state === 'countdown') {
-            const now = performance.now(), f = A.renderer.info.render.frame, rs = [...s.remote.values()];
-            if (t0 == null) { t0 = now; f0 = f; }
-            c.ms = Math.round(now - t0); c.frames = f - f0; c.remotes = rs.length; c.ready = Math.max(c.ready, rs.filter((rc) => rc.ready).length);
-            if (rs.some((rc) => rc.group.visible)) c.seen = true;
-          } else if (t0 != null || s.state === 'racing') { c.after = s.state; clearInterval(iv); }
+            const f = A.renderer.info.render.frame;
+            if (c.cdFrom == null) { c.cdFrom = now; f0 = f; }
+            c.ms = now - c.cdFrom; c.frames = f - f0; c.remotes = rs.length; c.ready = Math.max(c.ready, rs.filter((rc) => rc.ready).length);
+          } else if (c.cdFrom == null) return;          // (pas encore la course de ce test)
+          else if (c.go == null) c.go = now;
+          if (c.seen == null && rs.some((rc) => rc.group.visible)) c.seen = now;
+          if ((c.seen != null && c.go != null) || now - (c.cdFrom || now) > 40000) clearInterval(iv);
         }, 20);
       });
       await watchCountdown(page); await watchCountdown(B);
@@ -2350,9 +2354,15 @@ try {
       // (b) pendant le décompte (avant le GO), la voiture de l'autre est déjà sur la grille, des deux côtés
       // (0.31.4 : condition relevée dans la page toutes les 20 ms et non à chaque image : l'onglet de Bea, en arrière-plan sur une CI chargée, dessine peu d'images et le
       // décompte ne dure que 3 s ; l'attente pouvait ne jamais regarder pendant le décompte)
-      const cdDone = (p) => p.waitForFunction(() => window.__cd && (window.__cd.seen || window.__cd.after), null, { timeout: 30000, polling: 50 }).then(() => p.evaluate(() => window.__cd), () => p.evaluate(() => window.__cd));
+      // Chacun voit l'autre AVANT le dernier GO des deux : tant que l'un est en décompte, sa voiture (envoyée pendant le décompte, TECH-089 b) est sur la grille de l'autre.
+      // (Les deux décomptes ne se recouvrent pas toujours : sur une machine lente, la première image de Bea, qui compile les shaders, la bloque plusieurs secondes et
+      // son décompte recommence à 3 s, TECH-089 d ; Ana est alors déjà en course quand Bea arrive sur la grille.) Sans l'envoi pendant le décompte, celui dont le GO est
+      // le plus tardif resterait invisible jusqu'à ce GO : l'assertion échoue.
+      const cdDone = (p) => p.waitForFunction(() => window.__cd && window.__cd.seen != null && window.__cd.go != null, null, { timeout: 40000, polling: 50 }).then(() => p.evaluate(() => window.__cd), () => p.evaluate(() => window.__cd));
       const [a, b] = await Promise.all([cdDone(page), cdDone(B)]);
-      assert.ok(a.seen && b.seen, `pendant le décompte, chacun voit l'autre sur la grille (Ana : ${JSON.stringify(a)}, Bea : ${JSON.stringify(b)})`);
+      const lastGo = Math.max(a.go || Infinity, b.go || Infinity);
+      assert.ok(a.cdFrom != null && b.cdFrom != null, `chacun a un décompte (Ana : ${JSON.stringify(a)}, Bea : ${JSON.stringify(b)})`);
+      assert.ok(a.seen != null && b.seen != null && a.seen <= lastGo && b.seen <= lastGo, `avant le dernier GO, chacun voit l'autre sur la grille (Ana : ${JSON.stringify(a)}, Bea : ${JSON.stringify(b)})`);
       await waitApp(() => window.copytrack.session.state === 'racing', null, 20000);
       await B.waitForFunction(() => window.copytrack.session.state === 'racing', null, { timeout: 20000 });
       await B.evaluate(() => window.copytrack.session._finish(30.0));
@@ -2505,6 +2515,8 @@ try {
       // (page LÉGÈRE : seul le module de salle sert à l'imposteur ; une 3e instance complète du jeu, rendu logiciel compris, ralentissait sur la CI le rechargement
       // d'Ana au point de dépasser les 20 s de sa place)
       // L'onglet d'Ana se ferme (page voisine du même site : sessionStorage gardé, aucune salle, aucun « au revoir »).
+      // (Bea note l'heure à laquelle elle RENDRAIT la place d'Ana : absence de plus de 20 s vue par elle)
+      await B.evaluate(() => { window.__left = {}; window.copytrack.room.on('left', (id) => { window.__left[id] = Date.now(); }); });
       const t0 = Date.now();
       await A.goto(`http://127.0.0.1:${PORT}/legal.html`, { waitUntil: 'load' });
       // Un imposteur prend l'identifiant d'Ana, sans son secret, dès son départ.
@@ -2537,12 +2549,24 @@ try {
       const tOpen = Date.now(), readAt = await A.evaluate((t) => (window.__resumeReadAt ? window.__resumeReadAt - t : 'jamais'), tBack);
       assert.equal(await A.evaluate(() => window.copytrack.room.selfId), aId, 'même identifiant (mémoire de la place âgée de ' + memAge + ' ms au départ du rechargement, relue ' + readAt + ' ms après ce départ, liaison ouverte après ' + (tOpen - tBack) + ' ms ; valable 20 000 ms)');
       assert.equal(await A.evaluate(() => window.copytrack.room.ident.commit), commit, 'même engagement : c\'est bien son secret');
-      // (un échec dit aussi depuis quand Ana était partie : au-delà de 20 s d'absence vue par Bea, sa place est rendue et elle revient comme une arrivante, sans le rôle d'hôte)
-      try { await wait(A, () => window.copytrack.room.isHost === true, null, 20000); }
-      catch (e) { throw new Error(e.message.split('\n')[0] + ' — Ana partie depuis ' + Math.round((Date.now() - t0) / 1000) + ' s (relue ' + readAt + ' ms après le rechargement, liaison ouverte après ' + (tOpen - tBack) + ' ms) ; Ana : ' + JSON.stringify(await brief(A)) + ' ; Bea : ' + JSON.stringify(await brief(B))); }
-      await wait(B, (id) => window.copytrack.room.hostId === id && window.copytrack.room.isHost === false, aId, 20000);
-      assert.equal(await B.evaluate((id) => window.copytrack.room.members.get(id).link, aId), 'open', 'Bea est de nouveau reliée à Ana');
-      assert.equal(await B.evaluate(() => window.copytrack.room.meta.host), false, 'Bea retire son drapeau');
+      // Deux issues prévues (js/net/room.js, _expireAway) selon ce que Bea a vu : revenue dans les 20 s, Ana reprend le rôle d'hôte ; au-delà (machine de CI très lente : jusqu'à
+      // 30 s de démarrage relevées), Bea a rendu sa place et Ana revient comme une arrivante, avec son identifiant et son secret, Bea restant l'hôte. Le test vérifie celle
+      // qui s'est produite, et le dit ; l'imposteur n'a de liaison ni dans l'une ni dans l'autre.
+      const released = await B.evaluate((id) => window.__left[id] != null, aId);
+      if (released) {
+        console.log('      (TECH-010 : place rendue par Bea, Ana absente ' + Math.round((Date.now() - t0) / 1000) + ' s ; relue ' + readAt + ' ms après le rechargement : issue « arrivante » vérifiée)');
+        await wait(B, (id) => (window.copytrack.room.members.get(id) || {}).link === 'open', aId, 20000);
+        assert.equal(await B.evaluate((id) => window.copytrack.room.members.get(id).commit, aId), commit, 'Bea a vu Ana prouver de nouveau son identité (même engagement)');
+        assert.equal(await B.evaluate(() => window.copytrack.room.isHost), true, 'Bea reste l\'hôte (place d\'Ana rendue)');
+        assert.equal(await A.evaluate(() => window.copytrack.room.isHost), false, 'Ana revient comme une arrivante');
+      } else {
+        // (un échec dit aussi depuis quand Ana était partie : au-delà de 20 s d'absence vue par Bea, sa place est rendue et elle revient comme une arrivante, sans le rôle d'hôte)
+        try { await wait(A, () => window.copytrack.room.isHost === true, null, 20000); }
+        catch (e) { throw new Error(e.message.split('\n')[0] + ' — Ana partie depuis ' + Math.round((Date.now() - t0) / 1000) + ' s (relue ' + readAt + ' ms après le rechargement, liaison ouverte après ' + (tOpen - tBack) + ' ms) ; Ana : ' + JSON.stringify(await brief(A)) + ' ; Bea : ' + JSON.stringify(await brief(B))); }
+        await wait(B, (id) => window.copytrack.room.hostId === id && window.copytrack.room.isHost === false, aId, 20000);
+        assert.equal(await B.evaluate((id) => window.copytrack.room.members.get(id).link, aId), 'open', 'Bea est de nouveau reliée à Ana');
+        assert.equal(await B.evaluate(() => window.copytrack.room.meta.host), false, 'Bea retire son drapeau');
+      }
       assert.equal(await C.evaluate(() => window.__imp.list.some((m) => !m.self && m.link === 'open')), false, 'l\'imposteur n\'a toujours aucune liaison');
     } finally {
       for (const p of [A, B, C]) if (p) await p.evaluate(() => { try { if (window.copytrack && window.copytrack.room) window.copytrack.room.leave(); if (window.__imp) window.__imp.leave(); } catch { /* déjà fermée */ } }).catch(() => {});
