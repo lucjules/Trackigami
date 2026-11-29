@@ -69,12 +69,14 @@ const modalTitle = (page) => page.evaluate(() => (window.copytrack.ui.modalOpen 
 
 // Joue la leçon i dans la vraie course, le pilote automatique du jeu aux commandes ; renvoie le titre du bilan.
 async function playLesson(page, i) {
+  // (0.31.4) Le pilote prend les commandes PENDANT LE DÉCOMPTE (aucun pas de course n'a encore tourné) : installé après le départ, il commençait plus ou moins tard selon
+  // la vitesse de la machine, et sur la CI lente la voiture partait à un autre moment du cycle des obstacles animés (leçon 6 : « Pas tout à fait… »). Ainsi chaque
+  // leçon se joue exactement de la même façon partout.
+  await page.evaluate(async () => { window.__Autopilot = (await import('/js/autopilot.js')).Autopilot; });
   await page.evaluate((i) => window.copytrack.playMechLesson(i), i);
-  await page.waitForFunction(() => window.copytrack.mode === 'race' && window.copytrack.session && window.copytrack.session.state === 'racing', null, { timeout: 30000 });
-  await page.evaluate(async () => {
-    const s = window.copytrack.session, { Autopilot } = await import('/js/autopilot.js');
-    s.bot = new Autopilot(s.track.path); s.bot.reset(s.phys);
-  });
+  await page.waitForFunction(() => { const s = window.copytrack.session; return window.copytrack.mode === 'race' && s && !s.opts.demo && (s.state === 'countdown' || s.state === 'racing'); }, null, { timeout: 30000, polling: 20 });
+  const startTick = await page.evaluate(() => { const s = window.copytrack.session; s.bot = new window.__Autopilot(s.track.path); s.bot.reset(s.phys); return s.tick; });
+  assert.equal(startTick, 0, 'le pilote prend les commandes avant le premier pas de course');
   await page.waitForFunction(() => window.copytrack.ui.modalOpen && /Leçon réussie|Lesson passed|Pas tout à fait|Not quite/.test(document.getElementById('modal-title').textContent), null, { timeout: 120000 });
   return modalTitle(page);
 }

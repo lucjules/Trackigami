@@ -118,9 +118,14 @@ const sub = { trackKey: chKey, legs, times, time: total, physVer: PHYS_VER };
 
 let cpuMs = 0;
 test('enchaînement complet accepté : temps du REJEU, fins de manche, commandes jointes par « , »', () => {
-  const t0 = performance.now();
+  // (0.31.4) temps PROCESSEUR du fil principal (process.threadCpuUsage : celui qui rejoue, comme dans la fonction serveur), et non l'horloge murale : sous
+  // « npm test » (167 fichiers en parallèle), la CI comptait aussi le temps où les autres tests occupaient la machine et dépassait parfois le budget sans que
+  // le rejeu coûte plus cher. (process.cpuUsage compterait en plus les fils de fond de V8 : compilation, ramasse-miettes.)
+  const cpu = typeof process.threadCpuUsage === 'function' ? (prev) => process.threadCpuUsage(prev) : (prev) => process.cpuUsage(prev);
+  const c0 = cpu();
   const r = verifyChain(sub);
-  cpuMs = performance.now() - t0;
+  const c1 = cpu(c0);
+  cpuMs = (c1.user + c1.system) / 1000;
   assert.equal(r.ok, true, r.error);
   assert.equal(r.time, total);
   assert.equal(r.splits.length, 6);

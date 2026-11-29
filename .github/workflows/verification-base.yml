@@ -26,7 +26,7 @@ jobs:
     env:
       # Écarts attendus tant que l'étape SQL 20 (supabase/etape20-droits-et-regles.sql : lecture de scores.ghost_veh, TECH-021) n'est pas appliquée en production ; fragments de libellé séparés par « ¦ ».
       # À VIDER (mettre '') dès que le propriétaire a appliqué l'étape 20 ET lu verify-prod.sql : un écart sur ces lignes deviendrait alors un vrai signal.
-      ECARTS_ATTENDUS: 'lisibilité (TECH-021) : scores (lues par le jeu)'
+      ECARTS_ATTENDUS: ''      # (vidé le 28 novembre 2026 : étape 20 appliquée, verify-prod.sql lu sans aucun écart)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

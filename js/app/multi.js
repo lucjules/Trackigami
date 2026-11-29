@@ -18,9 +18,10 @@ const STEPS_PER_S = 120;
 const fmtSteps = (steps) => (steps == null ? '—' : formatTime(steps / STEPS_PER_S));
 export const multiMethods = {
   // code : pour rejoindre une salle ; si cet onglet y était il y a moins de 20 s (rechargement), il reprend sa place (même identifiant, resume.js).
-  _roomOpts(code = null) {
+  // arrivedAt : heure du retour de l'onglet (lien d'invitation ouvert au chargement de la page, 0.31.4) ; à défaut, maintenant.
+  _roomOpts(code = null, arrivedAt = Date.now()) {
     this._iceLoader = this._iceLoader || createIceLoader({ getToken: this._tokenFn() });
-    const back = code ? loadResume(normalizeCode(code)) : null;
+    const back = code ? loadResume(normalizeCode(code), undefined, arrivedAt) : null;
     const L = profile().loadout || {}, car = {};
     for (const k of ['body', 'color', 'color2', 'decalColor', 'spoiler', 'led', 'decal', 'ornament', 'wheels', 'finish', 'bike']) if (typeof L[k] === 'string') car[k] = L[k];      // (0.13.1) mon apparence, vue par les autres
     return { name: this.settings.playerName, car, makeSignaling: (o) => defaultSignaling(o, this._tokenFn()), getIce: this._iceLoader, ...(back ? { selfId: back.selfId, identity: back.key } : {}) };      // (TECH-040 : la place ne revient qu'avec le secret de reprise)
@@ -189,12 +190,12 @@ export const multiMethods = {
 
   // 0.13.1 : lien d'invitation. L'adresse du jeu suivie de #salle=CODE ouvre le jeu et rejoint la salle (après le pseudo).
   inviteLink(room) { return `${location.origin}${location.pathname}#salle=${room.code}`; },
-  async joinFromLink(code) {
+  async joinFromLink(code, { arrivedAt } = {}) {
     const c = normalizeCode(code);
     if (!ROOM_RE.test(c)) { this.ui.flash('Lien d’invitation invalide.', 3); return false; }
     if (this.room && !this.room.closed) { if (this.room.code === c) { this.multiLobby(this.room); return true; } this.room.leave(); }
     this.ui.flash('Connexion à la salle ' + c + '…', 2);
-    try { await this._enterRoom(await Room.join(c, this._roomOpts(c))); return true; }
+    try { await this._enterRoom(await Room.join(c, this._roomOpts(c, Number.isFinite(arrivedAt) ? Math.min(arrivedAt, Date.now()) : Date.now()))); return true; }
     catch (e) { this.ui.flash(e.message || 'Impossible de rejoindre cette salle.', 4); return false; }
   },
 
