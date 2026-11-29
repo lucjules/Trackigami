@@ -1002,9 +1002,11 @@ try {
     if (r.q > 0) assert.ok(r.obj && r.range > 0 && r.range <= r.n * 2, `pluie visible (${r.range} / ${r.n * 2})`);
     else assert.equal(r.obj, false, 'qualité sans particules : pas de gouttes (les flaques restent)');
     assert.ok(r.inPatch, 'la voiture est dans la flaque');
-    await app(() => window.copytrack.quitRace());
+    // (0.31.4) On suit le groupe d'effets de CETTE course : revenu au menu, la démonstration du fond lance un circuit tiré au hasard, qui peut avoir sa propre pluie
+    // (nommée « env » elle aussi) ; chercher le nom dans la scène échouait au hasard sur la CI.
+    await app(() => { window.__envGroup = window.copytrack.session.envFx.group; window.copytrack.quitRace(); });
     await waitApp(() => window.copytrack.mode === 'menu');
-    assert.equal(await app(() => !!window.copytrack.scene.getObjectByName('env')), false, 'retiré en quittant');
+    assert.equal(await app(() => { const g = window.__envGroup; delete window.__envGroup; return g.parent != null || window.copytrack.scene.getObjectById(g.id) != null; }), false, 'retiré en quittant');
   });
 
   await test('laboratoire (E20) : les commandes d’un record rejouées sous deux réglages, écart par secteur et courbe, circuit intact', async () => {
@@ -2450,7 +2452,9 @@ try {
       await B.evaluate(() => window.copytrack.session._finish(30.0));
       await app(() => window.copytrack.session._finish(31.0));
       await waitApp(() => /Course terminée/.test((document.getElementById('mp-cup') || {}).textContent || ''), null, 20000);
-      for (const p of [B, page]) await p.evaluate(() => { const b = document.querySelector('#mp-cup [data-act="lobby"]'); if (b) b.click(); });
+      // (0.31.4) chaque onglet attend SON bouton « retour au salon » avant le clic : sur la CI lente, le panneau de résultats de Bea arrivait après celui d'Ana et le clic
+      // ne trouvait rien (Bea restait en course, attente expirée).
+      for (const p of [B, page]) { await p.waitForFunction(() => document.querySelector('#mp-cup [data-act="lobby"]'), null, { timeout: 20000 }); await p.evaluate(() => document.querySelector('#mp-cup [data-act="lobby"]').click()); }
       await B.waitForFunction(() => window.copytrack.mode === 'menu', null, { timeout: 15000 });
       await waitApp(() => window.copytrack.mode === 'menu', null, 15000);
       assert.ok((await C.evaluate(() => document.querySelector('.mp-lobby') ? document.querySelector('.mp-lobby').textContent : '')).includes(t1.name), 'après la course, l\'arrivante voit toujours le circuit');
