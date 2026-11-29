@@ -43,7 +43,9 @@ jobs:
   # Le jeu dans un vrai navigateur (Chromium sans écran) : écrans, course, éditeur, garage, profil, et la même empreinte de physique que Node et Deno.
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # (0.31.4) 60 min : les 25 fichiers de tests navigateur prennent 35 à 45 min sur l'exécuteur de GitHub ; à 30 min, la tâche était coupée (« cancelled ») avant la fin,
+    # ce qui ne se voyait pas tant qu'un échec dans le premier fichier arrêtait tout.
+    timeout-minutes: 60
     env:
       REQUIRE_BROWSER: '1'        # Playwright ou Chromium absent = ÉCHEC (jamais « ignoré avec succès »)
       PW_FAIL_SHOTS: pw-fail
