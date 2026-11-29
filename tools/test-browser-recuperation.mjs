@@ -45,6 +45,14 @@ const supabase = async (route) => {
 };
 async function device(locale = 'fr-FR') {
   const ctx = await browser.newContext({ locale, viewport: { width: 1280, height: 720 }, serviceWorkers: 'block' });
+  // (0.31.4) Le tutoriel du premier lancement (0,7 s après le démarrage) et la question des statistiques anonymes (4 s après, puis toutes les 8 s) sont des fenêtres
+  // sans rapport avec le compte : sur une machine lente (CI, ou deux cœurs en local), elles s'ouvraient par-dessus les fenêtres testées ici (« rien ne bloque le jeu »
+  // faux, champs du mot de passe remplacés). On y répond d'avance dans chaque page, dès que le jeu existe (les réglages dépendent du compte : on ne peut pas les poser
+  // dans le stockage avant) ; les deux s'abstiennent dès que le réglage existe (main.js, askTelemetry).
+  await ctx.addInitScript(() => {
+    const iv = setInterval(() => { const A = window.copytrack; if (!A || !A.settings) return; if (A.settings.telemetry == null) A.settings.telemetry = false; A.settings.tutorialDone = true; }, 20);
+    window.addEventListener('pagehide', () => clearInterval(iv));
+  });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !OFFLINE.test(m.text() + (m.location().url || ''))) errors.push('console: ' + m.text()); });
