@@ -487,7 +487,9 @@ class App {
     // voyait le tutoriel s'ouvrir par-dessus et la mettre en pause, TECH-017)
     if (!this.settings.tutorialDone && !hash.startsWith('#t=') && !hash.startsWith('#g=') && !hash.startsWith('#salle=')) setTimeout(() => { if (!this.ui.modalOpen && !this.settings.tutorialDone && this.mode === 'menu') this.tutorial(); }, 700);
     // (0.13.1) lien d'invitation à une salle multijoueur : #salle=CODE
-    if (hash.startsWith('#salle=')) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => this.joinFromLink(decodeURIComponent(hash.slice(7))), 400); }
+    // (0.31.4, TECH-010) la place gardée 20 s se juge au retour de l'onglet (début du chargement de la page, sans le temps passé à l'accueil), pas à la fin du démarrage :
+    // sur un appareil lent, un démarrage de 10 s ou plus lui faisait perdre sa place alors qu'il était revenu à temps.
+    if (hash.startsWith('#salle=')) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => this.joinFromLink(decodeURIComponent(hash.slice(7)), { arrivedAt: this.arrivedAt }), 400); }
     if (hash.startsWith('#g=')) {
       try {
         const ghost = ghostFromHash(hash);
@@ -592,10 +594,11 @@ const NO_WEBGL = 'Ce navigateur n’a pas pu démarrer la 3D (WebGL 2). Active l
     await initI18n();
     if (!webgl2Available()) { const e = new Error(NO_WEBGL); e.noWebGL = true; throw e; }
     // 1. Pseudo d'abord : invité (session) ou compte. Le menu et le jeu ne se chargent qu'ensuite.
-    const identity = await runWelcome();
+    const w0 = performance.now(), identity = await runWelcome(), welcomeMs = performance.now() - w0;
     // 2. Le jeu, avec la progression du bon joueur (la portée de stockage est déjà choisie).
     const app = new App(identity);
     window.copytrack = app;      // accès de débogage et des tests navigateur (tools/test-browser.mjs)
+    app.arrivedAt = performance.timeOrigin + welcomeMs;      // (0.31.4) retour de l'onglet, hors temps passé par le joueur à l'accueil (lien d'invitation, voir start)
     app.start();
     account.onNotice = (msg) => app.ui.flash(msg, 6);      // l'espace de l'appareil ne suffit pas à la sauvegarde du compte (TECH-007) : le joueur le sait
     online.onNotice = (msg) => app.ui.flash(msg, 6);      // une nouvelle identité d'invité n'est jamais créée en silence (TECH-026)
