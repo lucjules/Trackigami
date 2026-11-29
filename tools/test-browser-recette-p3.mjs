@@ -296,8 +296,13 @@ try {
     await B.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'load' });
     await B.waitForSelector('#wl-name', { state: 'visible', timeout: 20000 });
     await enterMenu(B, 'Onglets');
+    // (0.31.4) Chaque onglet a son processus : une écriture du stockage local y arrive après un court délai. On attend qu'elle soit arrivée avant l'étape suivante, comme
+    // un joueur qui change un réglage dans un onglet puis un autre dans le second (sur la CI, lire tout de suite après donnait encore l'ancienne valeur, échec aléatoire).
+    const seen = (p, k, v) => p.waitForFunction(([k, v]) => { try { return JSON.parse(localStorage.getItem('shardway.settings'))[k] === v; } catch { return false; } }, [k, v], { timeout: 5000, polling: 20 });
     await A.evaluate(() => { const a = window.copytrack; a.settings.fovAdd = 7; a.saveSettings(); });
+    await seen(B, 'fovAdd', 7);
     await B.evaluate(() => { const a = window.copytrack; a.settings.volume = 0.31; a.saveSettings(); });      // (B n'a pas rechargé : il ignore le champ de vision de A)
+    await seen(A, 'volume', 0.31);
     const stored = await A.evaluate(() => JSON.parse(localStorage.getItem('shardway.settings')));
     assert.equal(stored.fovAdd, 7, 'le champ de vision de A est perdu : ' + stored.fovAdd);
     assert.equal(stored.volume, 0.31);
