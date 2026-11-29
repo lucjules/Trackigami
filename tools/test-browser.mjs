@@ -2471,21 +2471,25 @@ try {
       // elle laissait trop peu de marge pour la suite sur une machine lente : en CI, Ana revenait après expiration, avec un nouvel identifiant)
       await A.waitForFunction((t) => JSON.parse(sessionStorage.getItem('copytrack.mp.resume')).at > t, at1, { timeout: 8000, polling: 50 })
         .catch(() => { throw new Error('la mémoire de la place n\'est pas renouvelée en 8 s'); });
+      // (0.31.4) La page de l'imposteur est chargée AVANT le départ d'Ana, et il tente sa chance pendant que Bea prend l'intérim : sur la CI (machine ~2 fois plus lente),
+      // intérim PUIS imposteur PUIS retour d'Ana dépassaient les 20 s de la place gardée (mémoire âgée de 19,5 s au retour) et Ana revenait avec un nouvel identifiant.
+      C = await hook(await ctx.newPage());
+      await C.goto(url(), { waitUntil: 'load' });
+      await C.evaluate(async () => { await import('/js/net/room.js'); });
       // L'onglet d'Ana se ferme (page voisine du même site : sessionStorage gardé, aucune salle, aucun « au revoir »).
       const t0 = Date.now();
       await A.goto(`http://127.0.0.1:${PORT}/legal.html`, { waitUntil: 'load' });
-      await wait(B, () => window.copytrack.room.meta.host === true, null, 25000);
-      assert.ok(Date.now() - t0 < 20000, 'l\'intérim commence avant la fin des 20 s de la place d\'Ana : ' + (Date.now() - t0) + ' ms');
-      assert.equal(await B.evaluate(() => window.copytrack.room.isHost), true, 'Bea est l\'hôte (drapeau republié)');
-      // Un imposteur prend l'identifiant d'Ana, sans son secret.
-      C = await hook(await ctx.newPage());
-      await C.goto(url(), { waitUntil: 'load' });
+      // Un imposteur prend l'identifiant d'Ana, sans son secret, dès son départ.
       await C.evaluate(async ({ c, id }) => {
         const { Room, defaultSignaling } = await import('/js/net/room.js');
         window.__imp = await Room.join(c, { name: 'Mallory', selfId: id, makeSignaling: (o) => defaultSignaling(o, null) });
       }, { c: code, id: aId });
-      // (4 s : sans le secret, la preuve est impossible et la liaison reste « connecting » quelle que soit la durée ; une liaison légitime s'ouvre ici en moins d'une seconde)
-      await C.waitForTimeout(4000);
+      await wait(B, () => window.copytrack.room.meta.host === true, null, 25000);
+      assert.ok(Date.now() - t0 < 20000, 'l\'intérim commence avant la fin des 20 s de la place d\'Ana : ' + (Date.now() - t0) + ' ms');
+      assert.equal(await B.evaluate(() => window.copytrack.room.isHost), true, 'Bea est l\'hôte (drapeau republié)');
+      // (au moins 4 s depuis sa tentative : sans le secret, la preuve est impossible et la liaison reste « connecting » quelle que soit la durée ; une liaison légitime s'ouvre ici
+      // en moins d'une seconde. L'intérim de Bea a déjà pris ce temps, ou une partie : on complète.)
+      await C.waitForTimeout(Math.max(0, 4000 - (Date.now() - t0)));
       assert.equal(await C.evaluate(() => window.__imp.list.some((m) => !m.self && m.link === 'open')), false, 'l\'imposteur n\'a aucune liaison ouverte');
       assert.equal(await C.evaluate(() => window.__imp.isHost), false, 'ni le rôle d\'hôte');
       assert.notEqual(await B.evaluate((id) => (window.copytrack.room.members.get(id) || {}).link, aId), 'open', 'pour Bea, la place d\'Ana n\'est pas rendue à l\'imposteur');
