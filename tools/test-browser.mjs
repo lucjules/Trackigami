@@ -2462,11 +2462,10 @@ try {
     await A.addInitScript(() => { const get = window.Storage.prototype.getItem; window.Storage.prototype.getItem = function (k) { if (k === 'copytrack.mp.resume' && !window.__resumeReadAt) window.__resumeReadAt = Date.now(); return get.call(this, k); }; });
     let C = null;
     // (0.31.4) Trois instances du jeu sur une machine : en CI (peu de cœurs), le rendu logiciel de l'onglet principal et de Bea affamait le rechargement d'Ana (relecture
-    // de sa place 29 s après, reproduit sur un seul cœur). L'onglet principal, qui ne joue aucun rôle ici, est GELÉ le temps du test (comme un onglet en arrière-plan
-    // qu'un navigateur suspend) ; Bea et Ana passent à la qualité la plus basse, comme dans les autres tests à plusieurs onglets. (Un vrai joueur recharge un seul onglet.)
+    // de sa place 29 s après, reproduit sur un seul cœur) : le réglage de qualité (partagé par les onglets) passe à la plus basse le temps du test, comme dans les autres
+    // tests à plusieurs onglets. (Un vrai joueur recharge un seul onglet.) L'onglet principal n'est PAS gelé (Page.setWebLifecycleState) : dégelé, il dessinait ensuite
+    // moins d'images et ralentissait les tests suivants.
     const q0 = await app(() => { const A = window.copytrack, q = A.settings.quality; A.settings.quality = 'ultrapotato'; A.saveSettings(); A._applyQuality(); return q; });
-    const cdpMain = await ctx.newCDPSession(page);
-    await cdpMain.send('Page.setWebLifecycleState', { state: 'frozen' });
     const url = (code = '') => `http://127.0.0.1:${PORT}/?net=local${code ? '#salle=' + code : ''}`;
     const named = async (p, name) => { if (await p.locator('#wl-name').isVisible()) { await p.locator('#wl-name').fill(name); await p.locator('#wl-submit').evaluate((el) => el.click()); } };
     const wait = (p, fn, arg, ms = 30000) => p.waitForFunction(fn, arg, { timeout: ms });
@@ -2546,7 +2545,6 @@ try {
     } finally {
       for (const p of [A, B, C]) if (p) await p.evaluate(() => { try { if (window.copytrack && window.copytrack.room) window.copytrack.room.leave(); if (window.__imp) window.__imp.leave(); } catch { /* déjà fermée */ } }).catch(() => {});
       await A.close(); await B.close(); if (C) await C.close();
-      await cdpMain.send('Page.setWebLifecycleState', { state: 'active' }); await cdpMain.detach();
       await app((q) => { const A = window.copytrack; A.settings.quality = q; A.saveSettings(); A._applyQuality(); }, q0);
     }
   });
