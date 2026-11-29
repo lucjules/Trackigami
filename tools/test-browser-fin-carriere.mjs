@@ -53,6 +53,10 @@ const click = (page, sel) => page.locator(sel).first().evaluate((el) => el.click
 const enter = async (page, name = 'Testeur') => {
   if (await page.locator('#wl-name').isVisible()) { await page.locator('#wl-name').fill(name); await click(page, '#wl-submit'); }
   await page.waitForFunction(() => window.copytrack && window.copytrack.mode === 'menu', null, { timeout: 30000 });
+  // (0.31.4) Le tutoriel du premier lancement (0,7 s après le démarrage) et la question des statistiques anonymes (4 s après) sont réglés d'avance, comme dans
+  // test-browser.mjs : sur la CI, plus lente, ils s'ouvraient APRÈS l'attente ci-dessous et recouvraient l'écran de fin (titre « Bienvenue dans Trackigami ! (1/3) » ou
+  // « Aider à équilibrer les circuits ? » à la place de « Carrière accomplie »). Les deux s'abstiennent dès que le réglage existe (main.js, askTelemetry).
+  await page.evaluate(() => { const A = window.copytrack; A.settings.telemetry = false; A.settings.tutorialDone = true; A.saveSettings(); });
   await page.waitForTimeout(800);
   if (await page.evaluate(() => window.copytrack.ui.modalOpen)) { await page.keyboard.press('Escape'); await page.waitForFunction(() => !window.copytrack.ui.modalOpen); }
 };
