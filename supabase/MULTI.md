@@ -319,6 +319,9 @@ Sur le vrai Realtime, deux à trois appareils sur des réseaux différents :
   joueurs, dans la limite des 8 places, et seulement si le circuit de la manche a une ligne centrale (`room.botTrackOk` : circuits intégrés). Chacun note l'arrivée d'un bot
   quand SA simulation la franchit (`room.botFinish`) ; la clôture de l'hôte (`rend`) fait foi, comme pour les joueurs. La manche attend les bots comme des joueurs présents.
 - L'hôte annonce dans sa présence le nombre et le niveau prévus (`bots`, `botLevel`) : affichage du salon des invités seulement.
+- **Pilotage propre à chaque bot (0.34.0, `NET_VER` 8)** : couloir latéral (de sa colonne sur la grille à sa ligne, limité à la place de la route : `laneRoom`), style
+  (regard, volant, freinage), temps de réaction au départ (0,1 à 0,5 s) ; les bots avancent **ensemble, pas à pas** (`race/net.js : _stepBots`) et chacun voit les autres au
+  même instant (`Autopilot.traffic`) pour les doubler du côté où la route a de la place. Tout est tiré du numéro du bot et de sa place : identique chez tous.
 - **Collisions** (option « collisions douces ») : un bot est une voiture FIXE pour `softCollide` (`o.fixed`, `js/net/collide.js`) : on rebondit dessus en prenant tout le
   choc (pas la moitié), lui garde sa trajectoire. Le pousser le rendrait différent chez chacun. Son état est celui du même pas de course que le nôtre (`botTick`).
 - **Course libre** : la liste part avec `start` (et avec `live`, pour un arrivant) ; les bots sont des fantômes partis du départ à chaque essai, qui suivent le chrono du

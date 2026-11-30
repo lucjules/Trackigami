@@ -6,6 +6,42 @@ multijoueurs y sont liés. Une version qui change `PHYS_VER` impose de **redépl
 
 *Les nombres des sections anciennes (portées en cases, vitesses de saut…) sont ceux du monde de leur époque ; le monde est passé de cases de 24 m à 32 m en 0.9.11.*
 
+## Bêta 0.34.0 — bots plus réalistes (chacun sa ligne, son style, sa réaction au départ ; ils se doublent) ; analyse de la physique pour la refonte réaliste
+
+**`PHYS_VER` reste 39** : la voiture du joueur, les records, les fantômes de médaille et la vérification serveur sont inchangés. L'empreinte de 230 scénarios et le test du rythme des fantômes sont identiques au bit près. **`NET_VER` passe à 8** : un joueur de la 0.33 ne calculerait pas les mêmes bots.
+
+### Bots (`js/autopilot.js`, `js/net/bots.js`, `js/race/net.js`)
+
+Avant, tous les bots visaient la **ligne centrale** du circuit. Partis de leurs colonnes sur la grille, ils s'y rejoignaient en deux secondes et roulaient les uns dans les autres (« ils fusionnent »).
+
+- **Chacun sa ligne** : un couloir latéral qui part de la colonne du bot sur la grille (gauche reste à gauche, personne ne coupe la route des autres), rejoint sa propre ligne en 160 à 220 m, puis ondule légèrement.
+  - Il est limité à la **place réelle de la route** en chaque point (`laneRoom` : géométrie des pièces, à 2,6 m du bord).
+  - Il revient au centre là où les circuits sont réglés au plus juste : rubans (loopings, murs, tubes), revêtements spéciaux (sauf l'accélérateur), pièces mobiles, croisements, arrivée.
+  - Il revient aussi au centre aux **bosses** (de 40 m avant à 120 m après : on y décolle et on peut voler 2 s) et dans les virages serrés (la vitesse du pilote est celle de la ligne centrale).
+  - Garde-fou : un bot qui se traîne reprend la ligne centrale pour 150 m.
+- **Chacun son style** : regard plus ou moins loin, volant plus ou moins vif, freinage plus ou moins tardif ; et un **temps de réaction au départ** de 0,1 à 0,5 s. La grille s'étire en file au lieu de rester alignée.
+- **Ils se voient** : tous les bots avancent **ensemble, pas à pas**, et chacun connaît la position des autres au même instant. Un bot qui en rattrape un autre se décale pour le doubler, du côté où la route a de la place, progressivement.
+  - Ralentir pour suivre a été essayé puis retiré : à quelques dixièmes de moins, des bots ratent un saut ou un courant d'air réglé au plus juste (Courant Chaud, Rotors).
+- **Toujours identiques chez tous** : uniquement + − × ÷ et √ (`dmath`), même ordre chez tous. Vérifié dans deux onglets : mêmes positions au centimètre, mêmes temps au pas près.
+- **Mesuré sur les 84 circuits** (6 bots de même niveau sur la grille, 504 courses, contre l'ancien pilote) :
+  - **0** bot qui n'arrive pas (1 avant) ;
+  - temps moyen **+0,4 %** (le temps de réaction : les niveaux restent ceux des médailles) ;
+  - voitures superposées **−53 % au départ** (8 premières secondes) et **−36 %** sur toute la course.
+  - Il en reste là où la route n'a pas la place de doubler : ils s'y traversent encore.
+- Sans ces réglages, le pilote automatique est exactement celui d'avant (fantômes de médaille, amorces officielles, validation des circuits, vérification serveur).
+
+### Analyse de la physique (`docs/ANALYSE-PHYSIQUE.md`)
+
+Préparation de la grosse mise à jour « physique réaliste ». Le document couvre :
+- ce qu'est la physique actuelle et pourquoi elle paraît arcade (chocs, roues dans le vide, direction, vitesse, bascule en l'air, suspension) ;
+- ce que serait une physique réaliste (corps rigide 3D, 4 roues avec suspension et pneus, transmission, aérodynamique, chocs entre corps rigides) ;
+- pourquoi la refonte est énorme ici (déterminisme et vérification serveur, 84 circuits calés, médailles, pilote automatique, Académie, communauté, multijoueur) ;
+- trois options, la recommandation (nouveau moteur maison, d'abord en profil « Réaliste » à part), un plan en 9 phases et les décisions à prendre.
+
+Aucune modification de la physique dans cette version.
+
+- Tests : nouveau `tools/test-bots.mjs` (pilotage propre à chaque bot, place de la route, réaction au départ, grille de bots déterministe qui arrive et se superpose moins). À part de `test-manche.mjs` : ces tests simulent des milliers de pas ; dans le même processus, ils changeaient le rythme des tests de salle, dont les preuves d'identité s'attendent en temps réel (2 échecs en 9 exécutions, 0 en 8 une fois séparés).
+
 ## Bêta 0.33.0 — chocs entre voitures refaits (forme réelle, rotation, frottement, frontaux qui rebondissent, son et étincelles) ; ce qui manquait à la fusion de la 0.32.0
 
 **`PHYS_VER` reste 39 (la physique d'une voiture seule n'a pas changé : records, replays et classements intacts), `NET_VER` passe à 7** : deux joueurs de versions différentes ne verraient pas le même choc, et les messages ci-dessous (`propose`, `pub` dans `cfg`, bots dans `start` et `live`) sont nouveaux. Aucune base, aucune fonction serveur touchées.
