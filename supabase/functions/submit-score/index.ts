@@ -20118,7 +20118,9 @@ var VEH_IDS = [
 var GhostRunner = class {
   // ghost : enregistre aussi le fantôme (une pose tous les GHOST_EVERY pas, comme la course en direct) : c'est ce que la fonction serveur range avec un record.
   // pace : rythme du pilote automatique (js/pace.js) ; absent, le pilote est celui d'avant (le fantôme or, à l'identique).
-  constructor(track, { inputs = null, bot = false, latK = 0.8, ghost = false, pace = null } = {}) {
+  // spawnAt(logic) : place de départ imposée (bot du multijoueur sur la grille : net/bots.js) ; absent, le départ du circuit, comme avant.
+  constructor(track, { inputs = null, bot = false, latK = 0.8, ghost = false, pace = null, spawnAt = null } = {}) {
+    this.spawnAt = spawnAt;
     this.gRec = ghost ? [] : null;
     this.gVeh = [];
     this._q = [
@@ -20138,7 +20140,11 @@ var GhostRunner = class {
     this.reset();
   }
   reset() {
-    this.sim.start();
+    if (this.spawnAt) {
+      this.logic.reset();
+      this.sim.start(this.spawnAt(this.logic));
+      this.logic.respawn.snap = this.logic._snap();
+    } else this.sim.start();
     if (this.bot) this.bot.reset(this.phys);
     this.k = 0;
     this.done = false;
@@ -21516,4 +21522,4 @@ Deno.serve(createHandler({
   serviceKey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
   allowedOrigin: Deno.env.get("ALLOWED_ORIGIN") ?? "*"
 }));
-globalThis.__COPYTRACK_BUILD__ = "2094b8726ad7aa56";
+globalThis.__COPYTRACK_BUILD__ = "5901d43e0185db43";
