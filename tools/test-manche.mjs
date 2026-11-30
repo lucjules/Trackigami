@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test, finish, precondition } from './harness.mjs';
 import { POINTS, Championship, buildPlaylist, poolFor, liveOrder, pointsFor, MAX_ROUNDS } from '../js/net/championship.js';
 import { ProgressTracker, checkpointProgress, gridSpawn, GRID_COLS } from '../js/net/progress.js';
-import { softCollide, presentState, CAR_R, MAX_DV_STEP, MAX_LEAD_S } from '../js/net/collide.js';
+import { softCollide, presentState, CAR_R, MAX_DV_STEP, MAX_LEAD_S, RESTITUTION } from '../js/net/collide.js';
 import { Room, FINISH_GRACE_MS, RESULTS_MS, MAX_ROUND_MS } from '../js/net/room.js';
 import { RESUME_MS, RETRY_MS, saveResume, loadResume, clearResume } from '../js/net/resume.js';
 import { Emitter } from '../js/net/signaling.js';
@@ -1040,6 +1040,74 @@ test('écarts en direct : temps écoulé depuis le passage du premier au même e
   assert.deepEqual(leaderGaps(order, g, 10000).map((x) => Math.round(x * 10) / 10), [0, 2]);
   assert.deepEqual(leaderGaps([{ id: 'x', finished: 6000 }, { id: 'y', finished: 6240 }, { id: 'z', prog: 0.2, finished: null }], g, 0), [0, 2, null]);
   assert.equal(fmtGap(1.84), '+1,8 s'); assert.equal(fmtGap(1.84, '.'), '+1.8 s'); assert.equal(fmtGap(75.25), '+1:15,3'); assert.equal(fmtGap(null), '');
+});
+
+await test('collisions avec un bot (voiture FIXE) : on rebondit dessus avec tout le choc, lui ne bouge pas ; une voiture normale prend la moitié', () => {
+  const run = (fixed) => {
+    const me = { pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: -20 } };
+    const bot = { id: 'bot:1', pos: { x: 0, y: 0, z: -2.2 }, vel: { x: 0, y: 0, z: 0 }, fixed };
+    const memo = new Map();
+    for (let i = 0; i < 40; i++) { softCollide(me, [bot], { memo }); me.pos.z += me.vel.z / 120; }
+    return me.vel.z;
+  };
+  const vf = run(true), vh = run(false);
+  assert.ok(vf > 0, 'contre un bot fixe : renvoyé en arrière (' + vf.toFixed(2) + ' m/s)');
+  assert.ok(Math.abs(vf - 20 * RESTITUTION) < 1.5, 'rebond ≈ restitution × vitesse d\'approche : ' + vf.toFixed(2));
+  assert.ok(vh < vf, 'contre une voiture normale, la moitié du choc seulement');
+});
+await test('course suivante : l\'hôte propose (3 circuits au plus, intégrés ou communauté), chacun vote par sa présence ; le plus demandé gagne ; un nouveau départ efface tout', async () => {
+  const env = lan(); const [a, b, c] = [await env.add('Ana', 'a'), await env.add('Ben', 'b'), await env.add('Cléo', 'c')];
+  await env.open();
+  a.startCup({ rounds: [ROUNDS[0]] });
+  for (const r of [a, b, c]) r.reportFinish(5000 + r.selfId.charCodeAt(0));
+  assert.equal(b.proposeNext([ROUNDS[1]]), false, 'un invité ne propose rien');
+  assert.equal(a.proposeNext([ROUNDS[0], ROUNDS[1], { id: 'u:x' }, { id: 'b-trois-c3', name: 'Trois' }, { id: 'b-quatre' }]), true);
+  for (const r of [a, b, c]) assert.deepEqual(r.proposal.tracks.map((t) => t.id), ['b-un-a1', 'b-deux-b2', 'b-trois-c3'], r.selfId);
+  b.setVote('b-deux-b2'); c.setVote('b-deux-b2'); a.setVote('b-un-a1'); b.setVote('b-zzz');
+  assert.equal(b.meta.vote, null, 'un circuit hors proposition n\'est pas un vote');
+  b.setVote('b-deux-b2');
+  assert.deepEqual([...a.voteCounts()], [['b-un-a1', 1], ['b-deux-b2', 2], ['b-trois-c3', 0]]);
+  assert.equal(a.voteWinner().id, 'b-deux-b2');
+  a.startCup({ rounds: [a.voteWinner()] });
+  for (const r of [a, b, c]) { assert.equal(r.proposal, null, 'la proposition est close'); assert.equal(r.meta.vote, null); }
+  assert.equal(env.events.c.start.at(-1).trackId, 'b-deux-b2');
+  b._onMessage('a', 'ctl', { k: 'propose', e: a.epoch - 1, tracks: [ROUNDS[0]] });
+  assert.equal(b.proposal, null, 'une proposition d\'une autre course est ignorée');
+  env.end();
+});
+await test('course libre avec bots : la liste part avec le départ (et avec la course en cours, pour un arrivant) ; leurs temps, calculés par chacun, vont au tableau', async () => {
+  const env = lan(); const [a, b] = [await env.add('Ana', 'a'), await env.add('Ben', 'b')];
+  await env.open();
+  a.selectTrack({ id: 'b-un-a1', name: 'Un' });
+  const bots = makeBots(2, 'or', seeded(1));
+  assert.equal(a.start(bots), true);
+  const st = env.events.b.start.at(-1);
+  assert.deepEqual(st.bots.map((x) => x.id), ['bot:1', 'bot:2']);
+  assert.equal(b.noteBotResult('bot:1', bots[0].name, 6000), true); assert.equal(b.noteBotResult('bot:1', bots[0].name, 6100), false, 'pas moins bon');
+  assert.equal(b.noteBotResult('bot:5', 'X', 6000), false, 'pas un bot de ce départ');
+  const row = b.ranking().find((r) => r.id === 'bot:1');
+  assert.equal(row.best, 6000); assert.ok(row.bot && row.name.startsWith('🤖'));
+  // Un arrivant pendant la course : il la rejoint avec les mêmes bots (message live)
+  const c = await env.add('Cléo', 'c'); await env.open();
+  assert.deepEqual((c.launch && c.launch.bots || []).map((x) => x.id), ['bot:1', 'bot:2'], 'l\'arrivant a les bots');
+  // Un nouveau départ : les temps des bots repartent de zéro ; pas de bots sur un circuit où ils ne roulent pas
+  a.botTrackOk = (id) => id !== 'b-un-a1';
+  a.start(bots);
+  assert.equal(b.ranking().some((r) => r.bot), false);
+  assert.deepEqual(env.events.b.start.at(-1).bots, []);
+  env.end();
+});
+await test('salon public : le choix est connu de tous ; si l\'hôte passe la main, le nouvel hôte reste public', async () => {
+  const env = lan(); const [a, b] = [await env.add('Ana', 'a'), await env.add('Ben', 'b')];
+  await env.open();
+  assert.equal(a.pub, false);
+  a.pub = true;
+  assert.equal(b.pub, true, 'les membres le savent');
+  b.pub = false; assert.equal(a.pub, true, 'un invité ne change rien');
+  a.passHost('b');
+  assert.equal(b.isHost, true); assert.equal(b.pub, true);
+  assert.equal(describeRoom(b).code, 'ABC234');
+  env.end();
 });
 
 await finish('Tous les tests du multijoueur « manche » passent.');

@@ -58,7 +58,7 @@ export const multiMethods = {
     // Les bots ne courent que sur un circuit qui a une ligne centrale (tous les circuits intégrés en ont une).
     room.botTrackOk = (id) => { const b = this.builtins.find((x) => x.key === id); return !!(b && b.track && b.track.path); };
     room._log = []; room._names = new Map();
-    room.on('start', ({ trackId, track, startLocal, cup, e }) => this._startMultiRace(room, track || { id: trackId }, startLocal, cup, e));
+    room.on('start', ({ trackId, track, startLocal, cup, e, bots }) => this._startMultiRace(room, track || { id: trackId }, startLocal, cup, e, bots));
     room.on('error', (e) => { this.ui.flash(e.message); });
     room.on('members', () => { this._updateBoard(); this._syncDirectory(room); this._noteArrivals(room); this._roomBanner(); });
     room.on('results', () => this._updateBoard());
@@ -66,7 +66,26 @@ export const multiMethods = {
     room.on('track', () => this._syncDirectory(room));
     room.on('cup', () => this._syncDirectory(room));
     room.on('cfg', () => this._syncDirectory(room));
+    // (0.32.0) la fiche publique suit la salle EN DIRECT : départ et fin d'une course, manche, arrêt, retour au salon ; et toutes les 15 s, au cas où.
+    for (const ev of ['start', 'lobby', 'live', 'cupround', 'cupstop']) room.on(ev, () => this._syncDirectory(room));
+    const dirTimer = setInterval(() => { if (room.pub) this._syncDirectory(room); }, 15000);
+    room.on('closed', () => clearInterval(dirTimer));
     room.on('cupround', (info) => this._onCupRound(room, info));
+    // Victoires et podiums dans la salle (0.32.0) : chaque manche rangée compte une fois (les résultats sont les mêmes chez tous).
+    room._tally = new Map(); const counted = new Set();
+    room.on('cupround', (info) => {
+      const r = info && info.result, key = room.cup && `${room.cup.id}:${info.n}`;
+      if (!r || !key || counted.has(key)) return;
+      counted.add(key);
+      r.order.filter((id) => r.times[id] != null).slice(0, 3).forEach((id, i) => {
+        const t = room._tally.get(id) || { wins: 0, podiums: 0 };
+        if (i === 0) t.wins++;
+        t.podiums++;
+        room._tally.set(id, t);
+      });
+    });
+    room.on('proposal', () => this._renderVotes(room));
+    room.on('members', () => this._renderVotes(room));
     room.on('cupwait', (info) => { if (!this.ui.modalOpen) this._showCupPanel(room, { wait: info }); });
     room.on('cupstop', () => {
       this._removeCupPanel();
@@ -162,15 +181,16 @@ export const multiMethods = {
   },
 
   // L'hôte d'un salon public y annonce sa fiche (circuit, joueurs, mode) ; elle disparaît quand il part ou décoche « public ». (0.32.0 : le choix est propre à la
-  // salle : une nouvelle salle n'est jamais publique sans qu'on l'ait demandé.)
+  // salle : une nouvelle salle n'est jamais publique sans qu'on l'ait demandé ; il est connu de tous les membres (cfg) : si l'hôte part ou passe la main, le nouvel
+  // hôte continue de l'annoncer, et l'ancien la retire. La fiche est recalculée au moment de l'envoi : elle dit l'état de la salle à cet instant.)
   _syncDirectory(room) {
-    const pub = !!room.pub && room.meta.host && !room.closed;
-    if (!pub && !this._dir) return;
+    const want = () => room.pub && room.isHost && !room.closed && this.room === room;
+    if (!want() && !this._dir) return;
     clearTimeout(this._dirT);
     this._dirT = setTimeout(() => {
-      if (!pub) { this._dir.retract(); return; }
-      this._directory().announce(describeRoom(room)).catch(() => { this.ui.flash('Annuaire des salons publics injoignable.', 3); room.pub = false; });
-    }, 700);
+      if (!want()) { if (this._dir) this._dir.retract(); return; }
+      this._directory().announce(describeRoom(room)).catch(() => { this.ui.flash('Annuaire des salons publics injoignable.', 3); if (room.isHost) room.pub = false; });
+    }, 400);
   },
 
   // Liste des salons publics dans un élément (accueil) ; renvoie { stop, rows() }.
@@ -178,7 +198,7 @@ export const multiMethods = {
     let rows = [], stop = null, closed = false;
     const render = (r) => {
       rows = r;
-      note.textContent = r.length ? `${r.length} salon${r.length > 1 ? 's' : ''} public${r.length > 1 ? 's' : ''}` : 'Aucun salon public pour le moment : lance une partie rapide, elle en crée un !';
+      note.innerHTML = r.length ? `<span>${r.length} salon${r.length > 1 ? 's' : ''} public${r.length > 1 ? 's' : ''}</span> · <span class="mp-livedot">mis à jour en direct</span>` : '<span>Aucun salon public pour le moment : lance une partie rapide, elle en crée un !</span>';
       list.innerHTML = r.map((x) => {
         const full = x.players >= x.max || x.lock;
         const mode = x.mode === 'cup' ? `🏆 <span>Championnat</span>${x.rounds ? ` ${x.round || 1}/${x.rounds}` : ''}` : x.mode === 'race' ? '🏁 <span>Course</span>' : '👻 <span>Course libre</span>';
@@ -394,16 +414,21 @@ export const multiMethods = {
         render();
       });
       for (const b of list.querySelectorAll('[data-pass]')) b.onclick = () => confirmed(b, 'Lui passer la main ?', () => { const n = this._nameIn(room, b.dataset.pass); if (room.passHost(b.dataset.pass)) this._logRoom(room, `<span>L’hôte passe la main à</span> <b${OFF}>${esc(n)}</b>`); render(); });
-      // Bots prévus (hôte : ses réglages ; invité : ce que l'hôte annonce), seulement en Course et en Championnat.
+      // Bots prévus (hôte : ses réglages ; invité : ce que l'hôte annonce). Course, Championnat : sur la grille (8 voitures au plus) ; Course libre : des fantômes.
       const mode = host ? extra.mode : room.hostMode || 'race';
-      const hb = host ? { n: mode === 'free' ? 0 : extra.bots, level: extra.botLevel } : room.hostBots;
-      const nb = mode === 'free' ? 0 : Math.min(hb.n, Math.max(0, MAX_PLAYERS - room.list.length));
+      const hb = host ? { n: extra.bots, level: extra.botLevel } : room.hostBots;
+      const nb = mode === 'free' ? hb.n : Math.min(hb.n, Math.max(0, MAX_PLAYERS - room.list.length));
       const lv = makeBots(nb, hb.level, () => 0);                       // (les niveaux ne dépendent pas du tirage : seulement les noms)
-      botList.innerHTML = lv.map((x, i) => `<li class="mp-botcard"><span class="mp-car bot" aria-hidden="true">🤖</span><span class="mp-who"><b>Bot ${i + 1}</b><small>${esc(BOT_MEDAL[x.level])}</small></span><i>pilote automatique</i></li>`).join('');
+      botList.innerHTML = lv.map((x, i) => `<li class="mp-botcard"><span class="mp-car bot" aria-hidden="true">🤖</span><span class="mp-who"><b>Bot ${i + 1}</b><small>${esc(BOT_MEDAL[x.level])}</small></span><i>${mode === 'free' ? 'fantôme à battre' : 'pilote automatique'}</i></li>`).join('');
+      // Victoires dans la salle (0.32.0) : comptées par chacun d'après les résultats des courses (les mêmes chez tous)
+      for (const li of list.querySelectorAll('li.mp-card')) {
+        const tl = room._tally && room._tally.get(li.dataset.id);
+        if (tl && tl.podiums) li.querySelector('.mp-who small').insertAdjacentHTML('beforeend', ` · <span class="mp-tally" title="Victoires et podiums dans cette salle">${tl.wins ? `🏆 ${tl.wins} · ` : ''}<span>${tl.podiums} podium${tl.podiums > 1 ? 's' : ''}</span></span>`);
+      }
       const rc = room.readyCount();
       // (chaque morceau dans sa balise : le traducteur les lit un par un)
       readyLine.innerHTML = `<span>${rc.ready} / ${rc.total} prêt${rc.total > 1 ? 's' : ''}</span>` + (nb ? ` · <span>+ ${nb} bot${nb > 1 ? 's' : ''}</span>` : '');
-      status.innerHTML = `<span>${room.list.length} / ${room.capacity} joueurs</span>` + (room.locked ? ' · <span>🔒 salle fermée</span>' : '') + (room.pub && room.meta.host ? ' · <span>🌐 salon public</span>' : '');
+      status.innerHTML = `<span>${room.list.length} / ${room.capacity} joueurs</span>` + (room.locked ? ' · <span>🔒 salle fermée</span>' : '') + (room.pub ? ' · <span>🌐 salon public</span>' : '');
       // Liaison impossible : dire pourquoi et quoi faire.
       const failed = room.list.filter((m) => m.link === 'failed');
       netNote.textContent = failed.length ? `Connexion impossible avec ${failed.map((m) => m.name).join(', ')} : vos réseaux bloquent la connexion directe entre joueurs (4G, réseau d'école ou d'entreprise). Essayez depuis un autre réseau (Wi-Fi à la maison, partage de connexion).` : '';
@@ -414,7 +439,7 @@ export const multiMethods = {
       const ui = {};
       ui.modeRow = h('div', { class: 'mp-mode mp-seg', role: 'radiogroup', 'aria-label': 'Mode' });
       ui.modeRow.innerHTML = Object.entries(MODES).map(([k, l]) => `<label><input type="radio" name="mp-mode" value="${k}"${extra.mode === k ? ' checked' : ''}> ${l}</label>`).join('');
-      for (const r of ui.modeRow.querySelectorAll('input')) r.onchange = () => { extra.mode = r.value; room.setMode(r.value); room.setBots(r.value === 'free' ? 0 : extra.bots, extra.botLevel); render(); };
+      for (const r of ui.modeRow.querySelectorAll('input')) r.onchange = () => { extra.mode = r.value; room.setMode(r.value); room.setBots(extra.bots, extra.botLevel); render(); };
       // Circuit (Course, Course libre)
       ui.trackBox = h('div', { class: 'mp-box' });
       ui.trackSel = h('select', { 'aria-label': 'Circuit' });
@@ -463,14 +488,16 @@ export const multiMethods = {
       ui.cupBox.innerHTML = `<label><span>Manches</span><select data-k="rounds">${[2, 3, 4, 5, 6].map((n) => opt(String(n), n + ' circuits', n === extra.rounds)).join('')}</select></label>`
         + `<label><span>Circuits</span><select data-k="pool">${Object.entries(POOLS).map(([k, v]) => opt(k, v, k === extra.pool)).join('')}</select></label>`;
       for (const el of ui.cupBox.querySelectorAll('[data-k]')) el.onchange = () => { extra[el.dataset.k] = el.dataset.k === 'rounds' ? +el.value : el.value; };
-      // Course (Course, Championnat) : collisions, délai de fin, bots
+      // Course (Course, Championnat) : collisions, délai de fin
       ui.raceBox = h('div', { class: 'mp-box mp-racecfg' });
-      ui.raceBox.innerHTML = `<label class="chk"><input type="checkbox" data-k="collisions"${extra.collisions ? ' checked' : ''}> Collisions douces (les voitures se poussent)</label>`
-        + `<label><span>Après la première arrivée</span><select data-k="grace">${GRACES.map((s) => opt(String(s), s < 60 ? `${s} s` : `${s / 60} min`, s === extra.grace)).join('')}</select></label>`
-        + `<div class="mp-botcfg"><label><span>🤖 Bots</span><select data-k="bots">${Array.from({ length: MAX_BOTS + 1 }, (_, n) => opt(String(n), n ? String(n) : 'Aucun', n === extra.bots)).join('')}</select></label>`
+      ui.raceBox.innerHTML = `<label class="chk"><input type="checkbox" data-k="collisions"${extra.collisions ? ' checked' : ''}> Collisions douces (les voitures se poussent, et rebondissent sur les bots)</label>`
+        + `<label><span>Après la première arrivée</span><select data-k="grace">${GRACES.map((s) => opt(String(s), s < 60 ? `${s} s` : `${s / 60} min`, s === extra.grace)).join('')}</select></label>`;
+      // Bots (tous les modes)
+      ui.botBox = h('div', { class: 'mp-box mp-botbox' });
+      ui.botBox.innerHTML = `<div class="mp-botcfg"><label><span>🤖 Bots</span><select data-k="bots">${Array.from({ length: MAX_BOTS + 1 }, (_, n) => opt(String(n), n ? String(n) : 'Aucun', n === extra.bots)).join('')}</select></label>`
         + `<label><span>Niveau</span><select data-k="botLevel">${BOT_LEVEL_CHOICES.map((k) => opt(k, BOT_LEVEL_LABELS[k], k === extra.botLevel)).join('')}</select></label></div>`
-        + '<p class="meta mp-botnote">Les bots sont des pilotes automatiques : ils suivent la ligne du circuit à leur niveau (les temps des médailles), ne poussent personne et ne courent que sur les circuits intégrés. Chacun voit les mêmes.</p>';
-      for (const el of ui.raceBox.querySelectorAll('[data-k]')) el.onchange = () => {
+        + '<p class="meta mp-botnote" data-botnote></p>';
+      for (const el of [...ui.raceBox.querySelectorAll('[data-k]'), ...ui.botBox.querySelectorAll('[data-k]')]) el.onchange = () => {
         const k = el.dataset.k;
         extra[k] = el.type === 'checkbox' ? el.checked : k === 'bots' || k === 'grace' ? +el.value : el.value;
         if (k === 'bots' || k === 'botLevel') room.setBots(extra.bots, extra.botLevel);
@@ -481,15 +508,17 @@ export const multiMethods = {
       const roomCfg = h('div', { class: 'mp-roomrow' });
       roomCfg.innerHTML = `<label><span>Places</span><select data-k="max">${Array.from({ length: MAX_PLAYERS - 1 }, (_, i) => i + 2).map((n) => opt(String(n), n + ' joueurs', n === room.capacity)).join('')}</select></label>`
         + `<label class="chk"><input type="checkbox" data-k="locked"${room.locked ? ' checked' : ''}> Salle fermée (plus personne n’entre)</label>`
-        + (room.meta.host ? `<label class="chk mp-pubchk"><input type="checkbox" data-k="pub"${room.pub ? ' checked' : ''}> Salon public (visible dans la liste, sans code)</label>` : '');
+        + `<label class="chk mp-pubchk"><input type="checkbox" data-k="pub"${room.pub ? ' checked' : ''}> Salon public (visible dans la liste, sans code)</label>`
+        + `<label class="chk"><input type="checkbox" data-k="auto"${extra.autoStart ? ' checked' : ''}> Départ automatique quand tout le monde est prêt</label>`;
+      roomCfg.querySelector('[data-k="auto"]').onchange = (e) => { extra.autoStart = e.target.checked; render(); };
       roomCfg.querySelector('[data-k="max"]').onchange = (e) => { extra.max = +e.target.value; room.setConfig({ max: extra.max }); render(); };
       roomCfg.querySelector('[data-k="locked"]').onchange = (e) => { room.setConfig({ locked: e.target.checked }); render(); };
       const pubChk = roomCfg.querySelector('[data-k="pub"]');
-      if (pubChk) pubChk.onchange = (e) => { room.pub = e.target.checked; this._syncDirectory(room); render(); };
+      if (pubChk) pubChk.onchange = (e) => { room.pub = e.target.checked; this._syncDirectory(room); this._logRoom(room, e.target.checked ? '<span>🌐 La salle est maintenant dans les salons publics.</span>' : '<span>La salle n’est plus dans les salons publics.</span>'); render(); };
       ui.roomBox.append(roomCfg);
       ui.rules = this._roomRulesBlock(room);
       ui.stop = h('button', { type: 'button', class: 'btn danger', onclick: () => { room.stopCup(); render(); } }, 'Arrêter le championnat');
-      mid.replaceChildren(h('h3', {}, 'Mode'), ui.modeRow, ui.trackBox, ui.cupBox, preview, ui.raceBox, ui.roomBox, ui.rules, ui.stop, msg, note);
+      mid.replaceChildren(h('h3', {}, 'Mode'), ui.modeRow, ui.trackBox, ui.cupBox, preview, ui.botBox, ui.raceBox, ui.roomBox, ui.rules, ui.stop, msg, note);
       return ui;
     };
     // -- Ce que voit un invité (reconstruit à chaque fois : aucun champ de saisie)
@@ -501,9 +530,9 @@ export const multiMethods = {
       const track = running && !(ls && ls.running === 'race') ? `Championnat en cours : manche ${Math.min(room.cup.total, (room.cupState ? room.cupState.n : room.cup.played) + 1)} sur ${room.cup.total}.`
         : room.track ? `Circuit : ${room.track.name || room.track.id}` : 'L\'hôte choisit le circuit…';
       guestInfo.innerHTML = `<div class="mp-mode"><span>Mode</span><b>${esc(MODES[mode] || MODES.race)}</b></div>`
-        + `<p class="mp-track-name">${esc(track)}</p>`
+        + `<p class="mp-track mp-track-name">${esc(track)}</p>`
         + `<p class="meta">${esc(MODE_HELP[mode] || '')}</p>`
-        + (mode !== 'free' && hb.n ? `<p>🤖 <span>${hb.n} bot${hb.n > 1 ? 's' : ''}</span> · <span>${esc(BOT_LEVEL_LABELS[hb.level] || '')}</span></p>` : '')
+        + (hb.n ? `<p>🤖 <span>${hb.n} bot${hb.n > 1 ? 's' : ''}</span> · <span>${esc(BOT_LEVEL_LABELS[hb.level] || '')}</span></p>` : '')
         + `<p class="meta"><span>${room.capacity} places</span>${room.locked ? ' · <span>🔒 salle fermée</span>' : ''}</p>`;
       // « Course en cours » : la course libre que l'hôte court réellement (message live, TECH-008), jamais un souvenir ; on la rejoint d'un clic.
       const live = !running && room.hostLive && room.state === 'lobby';
@@ -522,11 +551,15 @@ export const multiMethods = {
       const want = room.trackId ? (room.trackId.startsWith('b-') ? 'b:' + room.trackId : room.trackId.startsWith('c:') ? room.trackId : '') : '';
       if (want && ui.trackSel.value !== want && [...ui.trackSel.options].some((o) => o.value === want)) ui.trackSel.value = want;
       ui.stop.hidden = !running;
-      const maxSel = ui.roomBox.querySelector('[data-k="max"]'), lockChk = ui.roomBox.querySelector('[data-k="locked"]');
+      const maxSel = ui.roomBox.querySelector('[data-k="max"]'), lockChk = ui.roomBox.querySelector('[data-k="locked"]'), pubChk = ui.roomBox.querySelector('[data-k="pub"]');
+      if (pubChk) pubChk.checked = room.pub;
       if (document.activeElement !== maxSel) maxSel.value = String(room.capacity);
       lockChk.checked = room.locked;
-      const bots = mode === 'free' ? 0 : extra.bots;
-      const botNote = bots && race && room.track && !/^b-/.test(room.track.id);
+      const bots = extra.bots;
+      const botNote = bots && !cup && room.track && !/^b-/.test(room.track.id);
+      ui.botBox.querySelector('[data-botnote]').textContent = mode === 'free'
+        ? 'Course libre : les bots sont des fantômes à battre, au niveau des médailles ; leur temps s’affiche au tableau de la salle.'
+        : 'Les bots sont des pilotes automatiques au niveau des médailles, sur la grille derrière les joueurs. Avec les collisions douces, on rebondit sur eux ; eux gardent leur trajectoire (la même chez tous). Circuits intégrés seulement.';
       note.innerHTML = (cup && running ? '<span>Un championnat est en cours : « Relancer » le remplace.</span> ' : '') + `<span>${esc(MODE_HELP[mode])}</span>`
         + (botNote ? ' <span>Les bots ne courent pas sur ce circuit (seulement sur les circuits intégrés).</span>' : '');
       if (race && room.track && !/^(b-|c:)/.test(room.track.id)) msg.textContent = 'Pour une course à départ commun, choisis un circuit intégré ou de la communauté.';
@@ -549,8 +582,9 @@ export const multiMethods = {
       }
       drawPreview();
       this._refreshLog(room);
+      autoCheck();
     };
-    if (room.isHost) { room.setMode(extra.mode); room.setBots(extra.mode === 'free' ? 0 : extra.bots, extra.botLevel); if (extra.max !== room.capacity && room.meta.host && !room.cup) room.setConfig({ max: Math.max(extra.max, room.list.length) }); }
+    if (room.isHost) { room.setMode(extra.mode); room.setBots(extra.bots, extra.botLevel); if (extra.max !== room.capacity && room.meta.host && !room.cup) room.setConfig({ max: Math.max(extra.max, room.list.length) }); }
     const EVENTS = ['members', 'track', 'cup', 'cupstop', 'cupround', 'rules', 'cfg'];
     const sub = (ev) => () => {
       if (!body.isConnected) return;
@@ -560,32 +594,48 @@ export const multiMethods = {
     };
     const subs = EVENTS.map((e) => [e, sub(e)]);
     for (const [e, f] of subs) room.on(e, f);
-    const off = () => { for (const [e, f] of subs) room.off(e, f); setTimeout(() => this._roomBanner(), 0); };
+    const off = () => { for (const [e, f] of subs) room.off(e, f); clearTimeout(this._autoT); this._autoT = null; setTimeout(() => this._roomBanner(), 0); };
+    // « Lancer » (bouton de l'hôte, ou départ automatique) : vrai si la course part (la fenêtre se ferme).
+    const doStart = (auto = false) => {
+      const mode = extra.mode;
+      const rc = room.readyCount();
+      if (!auto && rc.total > 1 && rc.ready < rc.total && !this._mpForce) {
+        msg.textContent = `${rc.total - rc.ready} joueur${rc.total - rc.ready > 1 ? 's ne sont' : ' n’est'} pas prêt${rc.total - rc.ready > 1 ? 's' : ''} : clique encore sur « Lancer » pour partir quand même.`;
+        this._mpForce = true; setTimeout(() => { this._mpForce = false; }, 6000);
+        return false;
+      }
+      this._mpForce = false;
+      const bots = makeBots(extra.bots, extra.botLevel);
+      const common = { collisions: extra.collisions, bots, grace: extra.grace * 1000 };
+      if (mode === 'cup') {
+        const rounds = buildPlaylist(poolFor(this.builtins, extra.pool, { rounds: extra.rounds }), { rounds: extra.rounds });
+        if (!rounds.length) { msg.textContent = 'Aucun circuit dans cette sélection.'; return false; }
+        off(); room.startCup({ rounds, ...common }); return true;
+      }
+      if (mode === 'race') {
+        if (!room.track || !/^(b-|c:)/.test(room.track.id)) { msg.textContent = 'Choisis un circuit intégré ou de la communauté.'; return false; }
+        off(); room.startCup({ rounds: [{ id: room.track.id, name: room.track.name || '', sig: room.track.sig || '' }], ...common }); return true;
+      }
+      if (!room.track) return false;
+      off(); room.start(bots); return true;
+    };
+    // Départ automatique (0.32.0, réglage de l'hôte) : tout le monde prêt (au moins deux joueurs, l'hôte compris) : départ dans 3 s, annulé si quelqu'un ne l'est plus.
+    const autoCheck = () => {
+      const rc = room.readyCount(), on = extra.autoStart && room.isHost && rc.total > 1 && rc.ready === rc.total && !room.cupActive && body.isConnected;
+      if (!on) { if (this._autoT) { clearTimeout(this._autoT); this._autoT = null; if (msg.dataset.auto) { msg.textContent = ''; delete msg.dataset.auto; } } return; }
+      if (this._autoT) return;
+      msg.textContent = 'Tout le monde est prêt : départ dans 3 s…'; msg.dataset.auto = '1';
+      this._autoT = setTimeout(() => {
+        this._autoT = null; delete msg.dataset.auto;
+        const r = room.readyCount();
+        if (body.isConnected && room.isHost && r.ready === r.total && doStart(true)) this.ui.closeModal();
+      }, 3000);
+    };
     // TECH-083 (TRANS-09) : retirés à la fermeture de la fenêtre, quelle qu'elle soit (Échap, départ d'une course, fenêtre remplacée), pas seulement par ses boutons.
     this.ui.modal({
       title: 'Salle multijoueur', body, wide: true, panelClass: 'mp-lobby-panel', onClose: off,
       actions: [
-        { label: 'Lancer la course', primary: true, attrs: { 'data-mp': 'start' }, onClick: () => {
-          const mode = extra.mode;
-          const rc = room.readyCount();
-          if (rc.total > 1 && rc.ready < rc.total && !this._mpForce) {
-            msg.textContent = `${rc.total - rc.ready} joueur${rc.total - rc.ready > 1 ? 's ne sont' : ' n’est'} pas prêt${rc.total - rc.ready > 1 ? 's' : ''} : clique encore sur « Lancer » pour partir quand même.`;
-            this._mpForce = true; setTimeout(() => { this._mpForce = false; }, 6000);
-            return false;
-          }
-          this._mpForce = false;
-          const common = { collisions: extra.collisions, bots: makeBots(extra.bots, extra.botLevel), grace: extra.grace * 1000 };
-          if (mode === 'cup') {
-            const rounds = buildPlaylist(poolFor(this.builtins, extra.pool, { rounds: extra.rounds }), { rounds: extra.rounds });
-            if (!rounds.length) { msg.textContent = 'Aucun circuit dans cette sélection.'; return false; }
-            off(); room.startCup({ rounds, ...common }); return true;
-          }
-          if (mode === 'race') {
-            if (!room.track || !/^(b-|c:)/.test(room.track.id)) { msg.textContent = 'Choisis un circuit intégré ou de la communauté.'; return false; }
-            off(); room.startCup({ rounds: [{ id: room.track.id, name: room.track.name || '', sig: room.track.sig || '' }], ...common }); return true;
-          }
-          off(); room.start(); return true;
-        } },
+        { label: 'Lancer la course', primary: true, attrs: { 'data-mp': 'start' }, onClick: () => doStart() },
         { label: 'Je suis prêt', attrs: { 'data-mp': 'ready' }, onClick: () => { room.setReady(!room.meta.ready); this.audio.click(); return false; } },
         { label: 'Quitter la salle', danger: true, onClick: () => { off(); room.leave(); return true; } },
       ],
@@ -597,7 +647,7 @@ export const multiMethods = {
   // e : l'époque du lancement (room.js) ; la course la garde (opts.multi.epoch) : son arrivée ne compte que pour ce lancement (TECH-042).
   // TECH-049 (TRANS-08) : deux départs rapprochés (un circuit lent à télécharger, puis un intégré) : seul le DERNIER demandé est lancé ; un chargement
   // qui finit après une demande plus récente, ou après un autre lancement de la salle, est abandonné (son échec aussi : il ne ramène personne au salon).
-  async _startMultiRace(room, spec, startLocal, cup = null, e = room.epoch) {
+  async _startMultiRace(room, spec, startLocal, cup = null, e = room.epoch, bots = null) {
     const req = this._mpReq = (this._mpReq || 0) + 1;
     const stale = () => req !== this._mpReq || room.closed || room.epoch !== e;
     let track;
@@ -608,7 +658,7 @@ export const multiMethods = {
     this.ui.closeModal();
     this._removeCupPanel();
     // Course libre : chacun court à son rythme, le départ commun n'a de sens que pour le tout premier essai. Championnat : départ commun à chaque manche (grille).
-    this.playTrack(track, { multi: { room, startLocal: Math.min(startLocal, performance.now() + 4000), cup, epoch: e, trackId: spec.id }, trackKey: null, seed: spec.id, difficulty: 1 });
+    this.playTrack(track, { multi: { room, startLocal: Math.min(startLocal, performance.now() + 4000), cup, epoch: e, trackId: spec.id, bots: cup ? null : bots }, trackKey: null, seed: spec.id, difficulty: 1 });
     this._mountBoard(room);
     if (this._roomBanner) this._roomBanner();       // (le bandeau « Revenir à la salle » se retire pendant la course)
   },
@@ -693,7 +743,41 @@ export const multiMethods = {
 
   // ---- Panneau de manche : résultats, classement général, manche suivante, podium ---------------------------------------
   _removeCupPanel() {
-    if (this._cupPanel) { clearInterval(this._cupPanel.timer); this._cupPanel.el.remove(); this._cupPanel = null; }
+    if (this._cupPanel) { clearInterval(this._cupPanel.timer); clearInterval(this._cupPanel.voteTimer); this._cupPanel.el.remove(); this._cupPanel = null; }
+  },
+
+  // ---- Course suivante (0.32.0) : vote des circuits proposés par l'hôte, dans le panneau d'arrivée d'une Course ------------------------------
+  _renderVotes(room) {
+    const p = this._cupPanel, box = p && p.room === room && p.el.querySelector('[data-votes]');
+    if (!box || !room.proposal || room.proposal.e !== room.epoch) return;
+    box.hidden = false;
+    const counts = room.voteCounts(), mine = room.meta.vote;
+    const wrap = box.querySelector('.mp-votes');
+    wrap.innerHTML = room.proposal.tracks.map((t, i) => {
+      const b = this.builtins.find((x) => x.key === t.id), stars = b && b.def.difficulty ? '★'.repeat(Math.min(5, b.def.difficulty)) : '';
+      return `<button type="button" class="mp-vote${mine === t.id ? ' on' : ''}" data-vote="${esc(t.id)}" aria-pressed="${mine === t.id}"><small>${i === 0 ? '🔁 Revanche' : '🎲 Nouveau circuit'}</small><b${OFF}>${esc(t.name || t.id)}</b><small>${stars}</small><i>${counts.get(t.id) || 0} vote${(counts.get(t.id) || 0) > 1 ? 's' : ''}</i></button>`;
+    }).join('') + (room.isHost ? '<button type="button" class="btn primary mp-vote-go" data-vote-go>▶ Lancer maintenant</button>' : '');
+    for (const b of wrap.querySelectorAll('[data-vote]')) b.onclick = () => { room.setVote(room.meta.vote === b.dataset.vote ? null : b.dataset.vote); this.audio.click(); };
+    const go = wrap.querySelector('[data-vote-go]');
+    if (go) go.onclick = () => this._launchVoted(room, true);
+    this._voteTick(room);
+  },
+  _voteTick(room) {
+    const p = this._cupPanel, left = p && p.room === room && p.el.querySelector('[data-voteleft]');
+    if (!left || !room.proposal) return;
+    const s = Math.max(0, Math.ceil((room.proposal.until - room.now()) / 1000));
+    const any = [...room.voteCounts().values()].some((n) => n > 0);
+    left.textContent = s > 0 ? `Départ du circuit le plus demandé dans ${s} s` : any ? 'Départ…' : 'Personne n’a voté : l’hôte choisit.';
+    if (s === 0 && any && room.isHost) this._launchVoted(room, false);
+  },
+  // L'hôte lance la course suivante : le circuit le plus demandé (à défaut : la revanche, quand il le demande lui-même), mêmes bots, mêmes réglages.
+  _launchVoted(room, now) {
+    if (!room.isHost || !room.cup || !room.proposal || this._votedE === room.proposal.e) return;
+    const t = room.voteWinner() || (now ? room.proposal.tracks[0] : null);
+    if (!t) return;
+    this._votedE = room.proposal.e;
+    const cup = room.cup;
+    room.startCup({ rounds: [{ id: t.id, name: t.name, sig: t.sig }], collisions: cup.collisions, bots: cup.bots.map((b) => ({ ...b })), grace: cup.grace });
   },
 
   _onCupRound(room, info) {
@@ -720,13 +804,14 @@ export const multiMethods = {
       // (0.32.0) podium : les trois premiers de la manche (course) ou du classement final (championnat), en marches.
       const pod = (final && !single ? standings.map((r) => ({ id: r.id, name: r.name, sub: `${r.points} pt${r.points > 1 ? 's' : ''}` }))
         : result.order.filter((id) => result.times[id] != null).map((id) => ({ id, name: cup.names.get(id) || '?', sub: fmtSteps(result.times[id]) }))).slice(0, 3);
-      const podium = (single || final) && pod.length ? `<div class="mp-podium">${[1, 0, 2].filter((i) => pod[i]).map((i) => `<div class="mp-step s${i + 1}${pod[i].id === room.selfId ? ' me' : ''}"><span>${medal(i)}</span><b${OFF}>${esc(pod[i].name)}</b><small>${esc(pod[i].sub)}</small><i></i></div>`).join('')}</div>` : '';
+      const podium = (single || final) && pod.length ? `<div class="mp-podium">${[0, 1, 2].filter((i) => pod[i]).map((i) => `<div class="mp-step s${i + 1}${pod[i].id === room.selfId ? ' me' : ''}"><span>${medal(i)}</span><b${OFF}>${esc(pod[i].name)}</b><small>${esc(pod[i].sub)}</small><i></i></div>`).join('')}</div>` : '';
       html = `<h2>${single ? '🏁 Course terminée' : final ? '🏆 Championnat terminé' : `Manche ${n + 1}/${cup.total}`}</h2><p class="meta"${OFF}>${esc((rt && rt.name) || '')}</p>` + podium
         + `<h3>${single ? 'Arrivée' : 'Résultats de la manche'}</h3><div class="mp-tab">`
         + result.order.map((id, i) => `<div class="mp-row${id === room.selfId ? ' me' : ''}"><b>${result.times[id] != null ? medal(i) : '✕'}</b><span${OFF}>${nameOf(id)}</span><i>${result.times[id] != null ? fmtSteps(result.times[id]) + (i > 0 && t0 != null ? ` <small>${fmtGap((result.times[id] - t0) / STEPS_PER_S, decimalSep())}</small>` : '') : 'sans temps'}</i><em>${result.points[id] ? '+' + result.points[id] : ''}</em></div>`).join('')
         + (single ? '</div><div hidden>' : `</div><h3>${final ? 'Classement final' : 'Classement général'}</h3><div class="mp-tab">`)
         + standings.map((r, i) => `<div class="mp-row${r.id === room.selfId ? ' me' : ''}"><b>${final ? medal(i) : i + 1}</b><span${OFF}>${esc(r.name)}</span><i>${r.points} pt${r.points > 1 ? 's' : ''}</i><em>${r.wins ? r.wins + ' 🏁' : ''}</em></div>`).join('')
         + '</div>'
+        + (final && single ? '<div class="mp-nextvote" data-votes hidden><h3>Course suivante</h3><div class="mp-votes"></div><p class="meta" data-voteleft></p></div>' : '')
         + (final ? `<p class="mp-want meta" data-want></p><div class="mp-cup-act">${room.isHost ? '<button class="btn primary" data-act="rematch">🔁 Revanche</button>' : '<button class="btn primary" data-act="want">🔁 Je veux une revanche</button>'}<button class="btn" data-act="lobby">Retour au salon</button></div>`
           : '<p class="mp-next" data-next></p><div class="mp-cup-act"><button class="btn danger" data-act="leave">Quitter le championnat</button></div>');
     } else {
@@ -756,8 +841,19 @@ export const multiMethods = {
       show(); room.on('members', show);
     }
     act('leave', () => { this._removeBoard(); this._removeCupPanel(); room.leave(); });
-    this._cupPanel = { el, timer: null };
+    this._cupPanel = { el, timer: null, room };
     this._roomBanner();
+    // (0.32.0) course suivante : l'hôte propose la revanche et deux autres circuits ; chacun vote ; le plus demandé part au bout du délai (s'il y a au moins un vote).
+    if (el.querySelector('[data-votes]')) {
+      if (room.isHost && !(room.proposal && room.proposal.e === room.epoch)) {
+        const cur = cup.rounds[0], pool = this.builtins.filter((b) => b.def.decor !== 'atelier' && b.key !== cur.id);
+        const pick = [];
+        while (pick.length < 2 && pool.length) { const b = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; pick.push({ id: b.key, name: b.def.name }); }
+        room.proposeNext([{ id: cur.id, name: cur.name, sig: cur.sig }, ...pick]);
+      }
+      this._renderVotes(room);
+      this._cupPanel.voteTimer = setInterval(() => this._voteTick(room), 250);
+    }
     const next = el.querySelector('[data-next]');
     if (next) {
       const tick = () => {

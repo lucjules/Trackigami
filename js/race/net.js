@@ -45,14 +45,18 @@ export const netMethods = {
   // ---- Bots (0.32.0, net/bots.js) -------------------------------------------------------------------------------------------
   // Chaque bot de la grille est une seconde simulation déterministe (le pilote automatique, à son rythme), partie de SA place sur la grille au même « GO » que
   // tout le monde : chaque joueur voit donc le même bot au même endroit. Son horloge (botTick) avance à chaque pas de course, arrivée du joueur comprise.
+  // Course libre (0.32.0) : les bots sont des FANTÔMES à battre, partis du départ à chaque essai (comme le fantôme de médaille), qui suivent le chrono du joueur ; leur
+  // temps est calculé d'avance, un peu à chaque image (_aheadBots), et s'affiche au tableau de la salle.
   _setupBots() {
     this.bots = [];
     this.botTick = 0;
     const cup = this.cup, path = this.track && this.track.path;
-    if (!cup || !Array.isArray(cup.bots) || !cup.bots.length || !path || !Array.isArray(cup.roster)) return;
-    for (const b of botsOnGrid(cup.roster, cup.bots, this.multi.trackId)) {
-      const runner = new GhostRunner(this.track, { bot: true, latK: 0.8, pace: b.pace, spawnAt: (lg) => gridSpawn(lg.spawnPoint(), b.slot, cup.count) });
-      const car = createCar(b.color);
+    const list = cup ? cup.bots : this.multi.bots;
+    if (!Array.isArray(list) || !list.length || !path) return;
+    if (cup && !Array.isArray(cup.roster)) return;
+    for (const b of botsOnGrid(cup ? cup.roster : list.map((x) => x.id), list, this.multi.trackId)) {
+      const runner = new GhostRunner(this.track, { bot: true, latK: 0.8, pace: b.pace, ...(cup ? { spawnAt: (lg) => gridSpawn(lg.spawnPoint(), b.slot, cup.count) } : {}) });
+      const car = cup ? createCar(b.color) : createCar(null, { ghost: true, ghostColor: b.color });
       const label = makeNameLabel(botLabel(b.name));
       if (label) car.group.add(label);
       this.app.scene.add(car.group);
@@ -61,19 +65,37 @@ export const netMethods = {
   },
 
   // Une image : chaque bot à son pas de course (botTick), interpolé comme les fantômes ; à l'arrivée, son temps est noté dans la salle (le même chez tous).
+  // Course libre : temps des bots calculés d'avance, 150 pas par image au plus pour tous, 60 par bot (l'historique du fantôme garde ce qui est déjà calculé : l'affichage
+  // relit le passé, il ne recalcule rien).
+  _aheadBots() {
+    let budget = 150;
+    for (const b of this.bots) {
+      if (b.reported || budget <= 0) continue;
+      const n = Math.min(budget, 60);
+      budget -= n;
+      b.runner.seek(b.runner.k + n);
+      if (b.runner.done) {
+        b.reported = true;
+        if (b.runner.logic.finished && this.multi && !this.multi.room.closed) this.multi.room.noteBotResult(b.id, b.name, b.runner.logic.steps);
+      }
+    }
+  },
+
   _renderBots(alpha, dt = 0) {
     if (!this.bots || !this.bots.length) return;
-    const k = this.botTick, now = performance.now();
+    const free = !this.cup;
+    if (free) this._aheadBots();
+    const k = free ? (this.state === 'countdown' ? 0 : this.logic.steps) : this.botTick, now = performance.now();
     for (const b of this.bots) {
       const p = b.runner.poseAt(k, b.pose);
-      if (b.runner.done && !b.reported) {
+      if (!free && b.runner.done && !b.reported) {
         b.reported = true; b.doneAt = now;
         if (b.runner.logic.finished && this.multi && !this.multi.room.closed) this.multi.room.botFinish(b.id, b.runner.logic.steps);
       }
-      b.prog = b.runner.done ? (b.runner.logic.finished ? 1 : b.prog) : (b.tracker.update(b.runner.phys.pos, b.tracker.lapRange(b.runner.logic.lap, b.runner.logic.laps)) || 0);
+      if (!free) b.prog = b.runner.done ? (b.runner.logic.finished ? 1 : b.prog) : (b.tracker.update(b.runner.phys.pos, b.tracker.lapRange(b.runner.logic.lap, b.runner.logic.laps)) || 0);
       const g = b.car.group;
-      // Arrivé : la voiture reste visible un instant sur la ligne, puis s'efface (comme une voiture rentrée au stand).
-      g.visible = !(b.doneAt != null && now - b.doneAt > 1500);
+      // Arrivé : la voiture reste visible un instant sur la ligne, puis s'efface (comme une voiture rentrée au stand). Course libre : le fantôme s'efface à SON arrivée.
+      g.visible = free ? !p.done && this.app.settings.ghost !== false : !(b.doneAt != null && now - b.doneAt > 1500);
       if (!g.visible) continue;
       this._ghostQuat(p, b.q);
       this._ghostQuat(b.runner.poseAt(Math.max(0, k - 1), b.pose0), b.pq);
@@ -218,13 +240,22 @@ export const netMethods = {
   _collide(now = performance.now()) {
     const p = this.phys;
     const contacts = this._contacts || (this._contacts = new Map());      // contacts en cours (TECH-041 : une impulsion par contact, pas par pas)
-    if (p.mode === 'ribbon' || this.tick < this.protectUntil || !this.remote.size) { contacts.clear(); return; }
+    if (p.mode === 'ribbon' || this.tick < this.protectUntil || (!this.remote.size && !(this.bots && this.bots.length))) { contacts.clear(); return; }
     const others = [], room = this.multi.room;
     for (const [id, rc] of this.remote) {
       if (!this._remoteLive(id, rc, now) || !rc.trusted || rc.finished || now - rc.teleportedAtMs <= PROTECT_S * 1000) continue;
       // Collisions unifiées (E16) : l'autre voiture au même instant que la nôtre (interpolation + demi-latence rattrapées).
       const m = room.members.get(id);
       others.push({ id, ...presentState(rc, rc.buffer.delay + (m && m.rtt ? m.rtt / 2000 : 0)) });
+    }
+    // Bots (0.32.0) : de vraies voitures à heurter, mais FIXES (net/collide.js) : on rebondit sur eux, ils gardent leur trajectoire, la même chez tous. Leur état est
+    // celui du même pas de course que le nôtre (botTick) ; ni en boucle, ni arrivés.
+    for (const b of this.bots || []) {
+      if (b.runner.done) continue;
+      b.runner.seek(this.botTick);
+      const bp = b.runner.phys;
+      if (b.runner.k !== this.botTick || bp.mode === 'ribbon') continue;
+      others.push({ id: b.id, pos: bp.pos, vel: bp.vel, fixed: true });
     }
     softCollide(p, others, { memo: contacts });                         // (même sans voiture proche : les contacts finis sont oubliés)
   },
