@@ -24,9 +24,10 @@ export function placeAtRespawn(phys, r) {
 
 export class Simulation {
   // partial : test depuis le curseur (pas besoin des checkpoints). offTrackLimit : temps hors piste (s) avant la réapparition automatique.
-  constructor(track, { partial = false, offTrackLimit = OFF_TRACK_RESPAWN_S } = {}) {
+  // Physics : autre classe de physique (0.35.0 : l'essai de la physique réaliste, physics/real.js, passé par la course ; jamais en ligne, au rejeu ni sur le serveur).
+  constructor(track, { partial = false, offTrackLimit = OFF_TRACK_RESPAWN_S, Physics = CarPhysics } = {}) {
     this.track = track;
-    this.phys = new CarPhysics(track);
+    this.phys = new Physics(track);
     this.logic = new RaceLogic(track, { partial });
     // Logique du circuit (sim/logic.js) : null sans règles. Son état suit les règles de course (départ, instantané des checkpoints, retour).
     this.lgc = createLogic(track, this.phys, this.logic);

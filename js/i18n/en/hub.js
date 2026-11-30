@@ -517,4 +517,8 @@ export default {
   '↩ Retour': '↩ Back',
   '📷 Photo': '📷 Photo',
   'Glisse pour cadrer · molette : zoom · Entrée : photo · Échap : retour': 'Drag to frame · wheel: zoom · Enter: photo · Esc: back',
+  'Essai': 'Trial',
+  'Essai de la future physique : quatre roues, suspensions, pneus, vraie bascule en l’air': 'Trial of the future physics: four wheels, suspension, tyres, real tumbling in the air',
+  '🧪 Physique réaliste': '🧪 Realistic physics',
+  '🧪 Essai de la future physique (version 0, non réglée) : ni record, ni médaille, ni replay. Certains circuits peuvent être impossibles à finir.': '🧪 Trial of the future physics (version 0, not tuned): no record, no medal, no replay. Some tracks may be impossible to finish.',
 };

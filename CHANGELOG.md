@@ -6,6 +6,34 @@ multijoueurs y sont liés. Une version qui change `PHYS_VER` impose de **redépl
 
 *Les nombres des sections anciennes (portées en cases, vitesses de saut…) sont ceux du monde de leur époque ; le monde est passé de cases de 24 m à 32 m en 0.9.11.*
 
+## Bêta 0.35.0 — essai de la physique réaliste (V0), activable avant une course
+
+**`PHYS_VER` reste 39, `NET_VER` reste 8** : la physique actuelle, les records, replays, fantômes, bots, le multijoueur et la vérification serveur sont inchangés (empreinte des scénarios identique au bit près). La physique réaliste est un **essai à part**, à côté.
+
+Première version jouable de la refonte décrite dans `docs/ANALYSE-PHYSIQUE.md` (option B), **pour sentir la conduite seulement** : pas de réglage des circuits, des médailles ni des bots.
+
+### Activer l'essai
+
+- Fiche d'un circuit › **Essai** › **🧪 Physique réaliste** (le réglage est gardé d'une course à l'autre ; même bouton pour revenir à la physique normale).
+- Solo seulement : jamais en multijoueur, au replay, dans l'Académie, un enchaînement ou un mode de jeu.
+- La course n'est **jamais enregistrée** : ni record, ni médaille, ni pièces, ni replay (même chemin qu'une course non vérifiable ; l'écran d'arrivée le dit).
+- Des circuits peuvent être **impossibles à finir** (sauts calés sur l'ancienne physique). Mesure indicative avec le pilote automatique, qui n'est pas fait pour elle : 58 circuits sur 84 finis, aucun état invalide.
+
+### La voiture (`js/physics/real.js`)
+
+- **Corps rigide** : masse, inerties en tangage, lacet et roulis, rotation libre dans les trois axes.
+- **Quatre roues**, chacune avec sa **suspension** (ressort, amortisseur, butée) et donc **sa charge** : la voiture s'écrase au freinage, s'accroupit à l'accélération, prend du roulis en virage. **Barres antiroulis** (plus raides à l'avant : voiture stable, légèrement sous-vireuse).
+- **Pneus** à adhérence qui sature (courbe de type Pacejka) et dépend de la charge, dans un **cercle de friction** : freiner ou accélérer en plein virage fait décrocher. Adhérence selon le revêtement (glace, dérapage, eau…), moindre hors de la route.
+- **Moteur limité en puissance** (70 % sur l'arrière), traînée et appui aérodynamiques, freins répartis 62/38, frein moteur, marche arrière. Braquage réduit avec la vitesse. Aucune aide : ni contre-braquage, ni dérapage assisté, ni recollage au sol.
+- **En l'air** : seul le moment cinétique compte (ni aérofrein ni bascule aux pédales). Une **roue dans le vide** ne porte plus : la voiture penche de ce côté et peut basculer.
+- **Carrosserie** : les coins de la caisse touchent la route (toit, flanc, nez planté à la réception). Sur le toit ou le flanc presque à l'arrêt pendant 1,5 s : retour automatique au checkpoint.
+- Rendu : la caisse suit l'orientation 3D de la physique (roulis compris).
+
+### Ce que la V0 ne refait pas encore
+
+- Les **murs, obstacles et bordures** (sondes actuelles), les **loopings, murs et tubes** (rubans), la **moto, le bateau, le deltaplane** et la **gravité inversée** : l'ancienne physique a la main dans ces cas, puis la voiture réaliste reprend.
+- Pas de déterminisme entre machines (rien n'est rejoué), pas de collisions entre voitures, pas de réglages par profil.
+
 ## Bêta 0.34.0 — bots plus réalistes (chacun sa ligne, son style, sa réaction au départ ; ils se doublent) ; analyse de la physique pour la refonte réaliste
 
 **`PHYS_VER` reste 39** : la voiture du joueur, les records, les fantômes de médaille et la vérification serveur sont inchangés. L'empreinte de 230 scénarios et le test du rythme des fantômes sont identiques au bit près. **`NET_VER` passe à 8** : un joueur de la 0.33 ne calculerait pas les mêmes bots.

@@ -76,7 +76,7 @@ export const finishMethods = {
     app.audio.finish(false);
     app.ui.showFinish({
       time, prevTime: null, isRecord: false, medal: null, newMedal: false, medals: null, xp: null, goal: null, reward: null, verified: false, derived: null,
-      unverifiedUser: false, incident: true, fromEditor: !!this.opts.fromEditor, hasNext: false, canReplay: false, canBoard: false, canHub: false, canShareGhost: false,
+      unverifiedUser: false, incident: !this.realistic, realistic: !!this.realistic, fromEditor: !!this.opts.fromEditor, hasNext: false, canReplay: false, canBoard: false, canHub: false, canShareGhost: false,
     });
     app.ui.hud.time(time, true);
   },

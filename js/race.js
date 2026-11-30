@@ -36,9 +36,11 @@ import { mechanicsRaceMethods } from './race/mechanics.js';
 import { theaterMethods } from './theater/session.js';
 import { theaterCameraMethods } from './theater/cameras.js';
 import { EnvFx } from './envFx.js';
+import { RealCarPhysics } from './physics/real.js';
 import { RunStats } from './runStats.js';
 import { DrivingAids, aidsActive, aidedKey, steerCurve } from './aids.js';
 
+const tmpQ = new THREE.Quaternion();      // (orientation de la caisse en physique réaliste : _orient)
 const CAR_COLOR = '#ffd23e';   // éclat quand la voiture retrouve sa forme d'origine (les plaques ont la couleur de leur revêtement : SURFACES)
 
 export class RaceSession {
@@ -75,7 +77,11 @@ export class RaceSession {
     app.scenery.trackGroup.add(this.view.group);
     app.scenery.setTrack(track, opts.seed || this.trackKey || track.name);
 
-    this.sim = new Simulation(track, { partial: !!opts.spawn });
+    // Essai de la physique réaliste (0.35.0, physics/real.js) : solo seulement (ni multijoueur, ni replay, ni démo, ni Académie, ni enchaînement, ni mode de jeu).
+    // La course n'est jamais enregistrée : ni record, ni médaille, ni pièces, ni replay (voir restart : unverifiable).
+    this.realistic = !!app.settings.realPhysics && !opts.multi && !opts.replay && !this.demo && !opts.academy && !opts.chain && !opts.mode;
+    this.sim = new Simulation(track, { partial: !!opts.spawn, Physics: this.realistic ? RealCarPhysics : undefined });
+    if (this.realistic) app.ui.flash('🧪 Physique réaliste (essai) : quatre roues, suspensions, pneus. Course non enregistrée.', 3);
     this.phys = this.sim.phys;
     this.logic = this.sim.logic;
     this.envFx = this.phys.env ? new EnvFx(app.scene, this.phys.env, app.scenery.q.particles) : null;      // pluie, flaques, givre, rafales (E19)
@@ -194,7 +200,7 @@ export class RaceSession {
     this.tick = 0;          // pas de course depuis le départ (ne recule jamais, contrairement au chrono)
     this._pendingRespawn = false;
     this._finishGen = (this._finishGen || 0) + 1;      // jeton de génération (TECH-018) : une réponse asynchrone d'une arrivée précédente de CETTE session est périmée
-    this._stepping = false; this.unverifiable = false;      // un nouvel essai repart d'un enregistrement vierge : plus d'incident à reporter
+    this._stepping = false; this.unverifiable = !!this.realistic;      // un nouvel essai repart d'un enregistrement vierge : plus d'incident à reporter (physique réaliste : jamais enregistrée)
     this.stats = new RunStats({ goal: this.opts.goal });     // compteurs de course (runStats.js) ; un retour au checkpoint (R) annule ce qui a été compté après lui
     for (const g of this.ghosts) g.car.group.visible = false;      // (le fantôme est une suite déterministe : sa course, déjà calculée, est relue, pas rejouée)
     this.countT = 0;
@@ -266,6 +272,8 @@ export class RaceSession {
   // Orientation visuelle (lissée par pas fixe pour que le fantôme soit identique).
   _orient() {
     const p = this.phys;
+    // Physique réaliste (0.35.0) : la caisse a sa propre orientation 3D (roulis compris), lissée à peine.
+    if (p.bodyQ) { tmpQ.set(p.bodyQ.x, p.bodyQ.y, p.bodyQ.z, p.bodyQ.w); this.quat.slerp(tmpQ, 0.7); this.up.set(0, 1, 0).applyQuaternion(this.quat); return; }
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     if (p.mode === 'ribbon') {
       tmpV.set(p.n.x, p.n.y, p.n.z);

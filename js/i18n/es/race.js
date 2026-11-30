@@ -180,4 +180,6 @@ export default {
   'Ce navigateur ne permet pas le multijoueur (page non sécurisée) : ouvre le jeu par son adresse https.': 'Este navegador no permite el multijugador (página no segura): abre el juego por su dirección https.',
   'Connexion impossible.': 'No se puede conectar.',
   'Connexion au serveur de salons perdue.': 'Se perdió la conexión con el servidor de salas.',
+  '🧪 Physique réaliste (essai) : arrivée non enregistrée (ni record, ni récompense, ni replay).': '🧪 Física realista (prueba): llegada no registrada (ni récord, ni recompensa, ni repetición).',
+  '🧪 Physique réaliste (essai) : quatre roues, suspensions, pneus. Course non enregistrée.': '🧪 Física realista (prueba): cuatro ruedas, suspensiones, neumáticos. Carrera no registrada.',
 };

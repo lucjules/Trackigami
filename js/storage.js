@@ -264,6 +264,7 @@ export const DEFAULT_SETTINGS = {
   tiltRange: 30,          // inclinaison qui donne le volant à fond, en degrés
   tiltInvert: false,      // inverser le sens
   reduceMotion: 'auto',   // animations : 'auto' (réglage du système), 'on' (réduites), 'off' (normales) ; voir a11y.js
+  realPhysics: false,     // (0.35.0) essai de la physique réaliste (physics/real.js), activé sur la fiche d'un circuit : solo seulement, jamais de record
 };
 
 // Réglages : un onglet n'écrit que ce QU'IL a changé (REC-011). Avant, chaque onglet réécrivait l'objet entier lu à son ouverture : le réglage modifié dans un autre onglet

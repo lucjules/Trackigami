@@ -224,6 +224,10 @@ export const raceHubMethods = {
         ${rivals.map(([key, g], i) => `<button class="chip on rival" data-rival="${i}" aria-pressed="true" title="Retirer ce rival">👻 ${typeof key === 'number' ? `${key}. <span${OFF}>${esc(g.name)}</span>` : g.official ? `<span>${esc(g.name)}</span>` : `<span${OFF}>${esc(g.name)}</span>`} · ${formatTime(g.time)} ✕</button>`).join('')}
         <button class="chip${train ? ' on' : ''}" data-hudtrain aria-pressed="${train}" title="Écart en direct, secteurs, courbes, ligne et freinages de la référence (Paramètres › Interface)">🎯 HUD d’entraînement</button>
       </div>
+      <div class="hub-ghosts hub-exp" role="group" aria-label="Essai"><span class="meta">Essai</span>
+        <button class="chip${s.realPhysics ? ' on' : ''}" data-realphys aria-pressed="${!!s.realPhysics}" title="Essai de la future physique : quatre roues, suspensions, pneus, vraie bascule en l’air">🧪 Physique réaliste</button>
+      </div>
+      ${s.realPhysics ? '<p class="meta hub-hint hub-exp-hint">🧪 Essai de la future physique (version 0, non réglée) : ni record, ni médaille, ni replay. Certains circuits peuvent être impossibles à finir.</p>' : ''}
       ${rivals.length < MAX_RIVALS && h.board && h.board.boards.some((b) => b.id === 'world') ? '<p class="meta hub-hint">Ajoute jusqu’à 3 rivaux en ligne avec 👻 dans le classement mondial.</p>' : ''}
       ${cats.length ? `<div class="hub-cats" role="radiogroup" aria-label="Catégorie de record"><span class="meta">Catégorie de record</span>
         <button class="chip${d.variant ? '' : ' on'}" role="radio" aria-checked="${!d.variant}" data-cat="">🏁 Officiel</button>
@@ -254,6 +258,12 @@ export const raceHubMethods = {
       this.audio.click();
       if (isTraining(s.hudProfile)) this.setHudProfile(this._hudBeforeTraining || 'classic');
       else { this._hudBeforeTraining = s.hudProfile; this.setHudProfile('training'); }
+      this._renderHubLaunch();
+    };
+    $('hub-launch').querySelector('[data-realphys]').onclick = () => {
+      this.audio.click();
+      s.realPhysics = !s.realPhysics;
+      this.saveSettings();
       this._renderHubLaunch();
     };
     $('hub-play').onclick = () => this.hubPlay();

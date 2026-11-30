@@ -192,5 +192,6 @@ export default {
   'Ce navigateur ne permet pas le multijoueur (page non sécurisée) : ouvre le jeu par son adresse https.': 'This browser does not allow multiplayer here (insecure page): open the game from its https address.',
   'Connexion impossible.': 'Unable to connect.',
   'Connexion au serveur de salons perdue.': 'Connection to the room server lost.',
+  '🧪 Physique réaliste (essai) : arrivée non enregistrée (ni record, ni récompense, ni replay).': '🧪 Realistic physics (trial): this finish is not saved (no record, no reward, no replay).',
+  '🧪 Physique réaliste (essai) : quatre roues, suspensions, pneus. Course non enregistrée.': '🧪 Realistic physics (trial): four wheels, suspension, tyres. This race is not saved.',
 };
-
