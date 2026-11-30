@@ -179,7 +179,7 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 | `mechanics.js` | Mécaniques de jeu (COMPLETE-007), côté écrans : la carte « Nouveau » de la fiche d'un circuit (Race Hub) et l'index « Mécaniques découvertes » du profil (Progression › Mécaniques). |
 | `moderation.js` | Écran de modération (COMPLETE-004) : la file des contenus signalés, la fiche d'un contenu, masquer / rétablir, suspendre / réactiver un compte, le journal. |
 | `modes.js` | Modes de jeu, règles de partie et paquets (lot 13) : l'interface. Les règles et validations sont dans rules.js et mods.js. Ces méthodes s'ajoutent au prototype de App. |
-| `multi.js` | Multijoueur : salons (privés par code, ou publics), circuit commun, lobby, départ en course à plusieurs, classement du salon, championnat (manches). |
+| `multi.js` | Multijoueur : accueil « Jouer en ligne » (partie rapide, créer, rejoindre, salons publics), salon en pleine page (joueurs, bots, réglages de partie, outils de l'hôte, messages rapides, journal), départ en course à plusieurs, classement de la salle avec écarts en secondes, championnat (manches). |
 | `playerCard.js` | Fiche publique d'un joueur (COMPLETE-023) : la fenêtre « 👤 Fiche du joueur » (titre, médailles, records notables, circuits publiés, abonnés). Les données et leurs bornes : js/playerCard.js (client de supabase/etape24-fiche-joueur.sql). Ces méthodes s'ajoutent au prototype de App (voir main.js) : `this` est l'instance. |
 | `profile.js` | Profil : compte, sauvegardes, import et export de sauvegarde. |
 | `raceHub.js` | Race Hub : la fiche d'un circuit, avant de courir. Chaque sélection de circuit y mène (carrière, défi du jour, mes circuits, communauté, favoris) ; « Jouer » lance la course avec les options du descripteur (trackDescriptor.js), sans rien recalculer. |
@@ -270,9 +270,11 @@ La vue d'ensemble (principes, déterminisme, flux d'une course) est dans [ARCHIT
 
 | Fichier | Rôle |
 | --- | --- |
+| `bots.js` | Bots du multijoueur (0.32.0) : des voitures pilotées par le pilote automatique du jeu, pour avoir de la concurrence même à deux (ou seul). |
 | `championship.js` | Championnat multijoueur (« manche ») : plusieurs circuits à la suite, des points par place, un classement général. Logique pure, sans réseau ni rendu : le salon (room.js) y range les résultats ; chaque joueur reçoit les mêmes temps, donc calcule le même classement. |
 | `collide.js` | Collisions douces entre voitures (manche multijoueur, option « collisions ») : chaque voiture est un disque de rayon CAR_R ; deux voitures qui se chevauchent se repoussent. Aucun serveur, aucun arbitre : CHAQUE joueur applique SA moitié du choc à SA voiture, à partir de la position (interpolée) que l'autre affiche. Le résultat est symétrique à quelques centimètres près ; la variation de vitesse par pas est plafonnée (voir softCollide), une voiture qui vient d'apparaître (retour au checkpoint), qui a fini ou dont les paquets n'arrivent plus ne bouscule personne et n'est pas bousculée. |
 | `directory.js` | Annuaire des salons PUBLICS : une liste de salons ouverts à tous, sans devoir échanger un code. |
+| `gaps.js` | Écarts en secondes du classement en direct d'une manche (0.32.0) : « +1,8 s » plutôt qu'un pourcentage d'avancement. |
 | `ice.js` | Serveurs ICE du multijoueur : STUN (gratuit) + relais TURN (réseaux fermés : entreprise, 4G à NAT symétrique), demandés à la fonction serveur « ice » (supabase/functions/ice) qui fabrique des identifiants à DURÉE LIMITÉE : rien de permanent n'est lisible dans le jeu. |
 | `identity.js` | Identité d'un joueur dans une salle multijoueur (TECH-040 ; modèle de menaces : docs/MENACES-MULTIJOUEUR.md). Seulement l'API Web Crypto standard (ECDSA P-256 avec SHA-256, SHA-256) : aucune cryptographie maison, aucune dépendance. |
 | `interp.js` | Tampon d'interpolation d'un joueur distant. |

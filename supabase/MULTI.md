@@ -5,7 +5,8 @@ Jusqu'à 8 joueurs, trois modes au choix de l'hôte :
 - **Championnat** : plusieurs circuits à la suite, départ commun sur une grille, points par place, classement général, collisions douces en option (voir « Championnat ») ;
 - **Course** : un championnat d'une seule manche (départ commun, classement à l'arrivée, revanche).
 
-Menu principal > *Multijoueur* : *Créer une salle* (code de 6 caractères), *Rejoindre* par code, ou *Salons publics* (liste, sans code).
+Menu principal > *Multijoueur* > *Salons* ouvre la page **Jouer en ligne** (0.32.0) : *Partie rapide*, *Créer une salle* (code de 6 caractères), *Rejoindre* par code, et la
+liste des *Salons publics* (sans code). En Course et en Championnat, l'hôte peut ajouter jusqu'à 7 **bots** (voir « Bots »).
 
 ## Réseau en deux temps
 
@@ -297,9 +298,46 @@ Sur le vrai Realtime, deux à trois appareils sur des réseaux différents :
 5. **Deux salons en même temps** sur le même projet : aucune interférence (hôtes, ordres, identités distincts).
 6. **Page en http** (hors localhost) : le multijoueur refuse avec le message dédié ; en https, tout marche.
 
+## Bots, réglages de la salle, outils de l'hôte, messages rapides (0.32.0, protocole `NET_VER` 6)
+
+### Bots (`js/net/bots.js`)
+
+- Un bot n'est **pas** un joueur réseau. C'est le pilote automatique du fantôme de médaille (`GhostRunner` de `js/replay.js`, avec `bot: true`), à un **rythme** calibré
+  (`js/ghostPaces.js` : le rythme qui fait tourner le fantôme au seuil de la médaille choisie ; hors table, un rythme moyen), parti de **sa place sur la grille**
+  (`spawnAt`, la même règle que les voitures des joueurs : `gridSpawn`). Chaque bot du même niveau roule 1,5 % moins vite que le précédent.
+- **Chaque joueur calcule les bots chez lui.** La physique est déterministe (c'est elle que le serveur rejoue) : tous voient le même bot au même endroit, au décalage du
+  départ commun près, sans aucun paquet. L'horloge d'un bot (`botTick`, `race.js`) avance à chaque pas de course depuis le « GO », arrivée du joueur comprise.
+- **Protocole** : seule la LISTE voyage, dans le championnat (`cup.bots` : `[{ id: 'bot:N', name, level }]`, validée par `cleanBots`). L'hôte place les bots derrière les
+  joueurs, dans la limite des 8 places, et seulement si le circuit de la manche a une ligne centrale (`room.botTrackOk` : circuits intégrés). Chacun note l'arrivée d'un bot
+  quand SA simulation la franchit (`room.botFinish`) ; la clôture de l'hôte (`rend`) fait foi, comme pour les joueurs. La manche attend les bots comme des joueurs présents.
+- L'hôte annonce dans sa présence le nombre et le niveau prévus (`bots`, `botLevel`) : affichage du salon des invités seulement.
+- Limites : un bot ne pousse personne et ne se fait pas pousser (il n'entre pas dans les collisions douces) ; pas de bots en course libre.
+
+### Réglages de la salle et outils de l'hôte
+
+| Message | Envoyé par | Contenu | Reçu |
+| --- | --- | --- | --- |
+| `cfg` | hôte (à tous, et à chaque arrivant après sa preuve) | `max` (2 à 8 places), `lock` (salle fermée) | cru seulement de l'hôte ; les membres refusent tout arrivant au-delà (comme le 9e, TECH-086) |
+| `kick` | hôte | `id` | visé : il quitte la salle ; les autres le retirent et ne le relient plus jamais (`_banned`) |
+| `emote` | chacun | `i` (numéro dans `EMOTES`) | borné, un par joueur toutes les 0,9 s ; seul le numéro voyage |
+
+- `max` et `lock` sont aussi dans la **présence** de l'hôte : un arrivant est refusé dès `Room.join`, avec « Salle pleine (N joueurs). » ou « Salle fermée par l'hôte » (un
+  onglet rechargé qui reprend sa place passe quand même). Ils suivent le rôle d'hôte (un nouvel hôte les republie).
+- **Passer la main** n'ajoute aucun message : l'hôte met le joueur choisi en tête de l'ordre d'arrivée et l'envoie (`order`) ; chacun l'accepte de l'hôte qu'il connaît
+  (`_orderAcceptable`) et recalcule l'hôte (TECH-010).
+- **Délai de fin de manche** : `cup.grace` (10 s à 2 min, 30 s par défaut) remplace `FINISH_GRACE_MS` pour CE championnat.
+- Limite de l'exclusion en pair à pair : un client modifié peut ignorer l'ordre de partir ; il reste alors seul (aucun membre honnête ne garde de liaison avec lui), et peut
+  revenir sous un autre identifiant : fermer la salle (`lock`) l'en empêche.
+
+### Écarts en direct (`js/net/gaps.js`)
+
+L'écart de B derrière A est le temps écoulé depuis que A est passé à l'avancement où B se trouve (méthode des retransmissions) ; deux arrivés se comparent par leur temps.
+Relevés 4 fois par seconde (tableau de la salle), interpolés.
+
+
 ## Salons publics
 
-Cocher *Salon public* dans le salon (créateur seulement) publie une fiche (code, pseudo de l'hôte, circuit, nombre de joueurs, mode) dans un canal Realtime commun (`copytrack-room-LOBBY`, 5 lettres :
+Cocher *Salon public* dans le salon (créateur seulement ; 0.32.0 : jamais coché d'avance) publie une fiche (code, pseudo de l'hôte, circuit, nombre de joueurs et de places, mode réel, bots, « en course », salle fermée) dans un canal Realtime commun (`copytrack-room-LOBBY`, 5 lettres :
 aucun vrai salon n'en a autant). *Multijoueur > Salons publics* s'y abonne **sans s'y inscrire** et liste les fiches ; un clic rejoint le salon. La fiche disparaît quand l'hôte part ou décoche.
 Le canal est public : n'importe qui peut y publier une fausse fiche, qui ne mène qu'à « Salle introuvable » (les fiches sont validées, bornées à 40, et seules celles d'une version compatible sont affichées).
 Aucune table, aucun script SQL.

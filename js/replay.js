@@ -97,7 +97,9 @@ const VEH_IDS = ['car', 'moto', 'boat', 'glider'];
 export class GhostRunner {
   // ghost : enregistre aussi le fantôme (une pose tous les GHOST_EVERY pas, comme la course en direct) : c'est ce que la fonction serveur range avec un record.
   // pace : rythme du pilote automatique (js/pace.js) ; absent, le pilote est celui d'avant (le fantôme or, à l'identique).
-  constructor(track, { inputs = null, bot = false, latK = 0.8, ghost = false, pace = null } = {}) {
+  // spawnAt(logic) : place de départ imposée (bot du multijoueur sur la grille : net/bots.js) ; absent, le départ du circuit, comme avant.
+  constructor(track, { inputs = null, bot = false, latK = 0.8, ghost = false, pace = null, spawnAt = null } = {}) {
+    this.spawnAt = spawnAt;
     this.gRec = ghost ? [] : null;       // x, y, z, qx, qy, qz, qw par échantillon
     this.gVeh = [];                      // changements de véhicule : [image, id]
     this._q = [0, 0, 0, 1];
@@ -111,7 +113,12 @@ export class GhostRunner {
   }
 
   reset() {
-    this.sim.start();
+    if (this.spawnAt) {
+      // Même départ qu'une voiture de la grille (race.js, restart) : sa place sert aussi de point de retour, avec l'état de la course à ce moment-là.
+      this.logic.reset();
+      this.sim.start(this.spawnAt(this.logic));
+      this.logic.respawn.snap = this.logic._snap();
+    } else this.sim.start();
     if (this.bot) this.bot.reset(this.phys);
     this.k = 0;
     this.done = false;

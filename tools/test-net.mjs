@@ -545,7 +545,7 @@ await test('circuit envoyé par l\'hôte (code de circuit) : morceaux, assemblag
   // nouvel arrivant : l'hôte renvoie circuit ET morceaux
   host.mesh.ctl.length = 0; host.members.set('n', { id: 'n', name: 'N', link: 'connecting', rtt: 0 }); host._onLink('n', 'open');
   await env.proveLink(host, 'n');
-  assert.deepEqual(host.mesh.ctl.map((c) => c[0].k + (c[1] ? '>' + c[1] : '')), ['hi>n', 'order>n', 'track>n', 'tcode>n', 'tcode>n', 'tcode>n', 'live>n', 'order'], 'défi d\'identité (TECH-040), puis, une fois l\'arrivant vérifié, l\'ordre d\'arrivée (TECH-010), circuit et morceaux, l\'état de la course libre ; enfin l\'ordre où il entre, à tous');
+  assert.deepEqual(host.mesh.ctl.map((c) => c[0].k + (c[1] ? '>' + c[1] : '')), ['hi>n', 'order>n', 'cfg>n', 'track>n', 'tcode>n', 'tcode>n', 'tcode>n', 'live>n', 'order'], 'défi d\'identité (TECH-040), puis, une fois l\'arrivant vérifié, l\'ordre d\'arrivée (TECH-010), les réglages de la salle (0.32.0), circuit et morceaux, l\'état de la course libre ; enfin l\'ordre où il entre, à tous');
   host.leave(); g.leave();
 });
 await test('paquets d\'état : anti-inondation', async () => {

@@ -18,9 +18,13 @@ const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '
 // Fiche d'un salon (ce que l'hôte annonce).
 export function describeRoom(room) {
   const t = room.cup && !room.cup.finished && room.cupState ? room.cup.rounds[room.cupState.n] : room.track;
+  const live = !!(room.cup && !room.cup.finished);
+  // (0.32.0) le mode réel : une « Course » (championnat d'une manche) n'est plus annoncée « championnat 1/1 » ; au salon, le mode choisi par l'hôte.
+  const mode = live ? (room.cup.total === 1 ? 'race' : 'cup') : ['race', 'cup', 'free'].includes(room.meta.mode) ? room.meta.mode : 'free';
   return {
-    code: room.code, host: room.meta.name, track: str(t && t.name, 40), players: room.list.length, max: MAX_PLAYERS,
-    mode: room.cup && !room.cup.finished ? 'cup' : 'free', round: room.cup && room.cupState ? room.cupState.n + 1 : 0, rounds: room.cup ? room.cup.total : 0,
+    code: room.code, host: room.meta.name, track: str(t && t.name, 40), players: room.list.length, max: room.capacity || MAX_PLAYERS,
+    mode, live: live || room.state === 'racing', round: live && room.cupState ? room.cupState.n + 1 : 0, rounds: live ? room.cup.total : 0,
+    bots: room.cup && !room.cup.finished ? room.cup.bots.length : (room.botCount | 0), lock: !!room.locked,
     v: PHYS_VER, net: NET_VER,
   };
 }
@@ -30,7 +34,8 @@ export function cleanListing(meta) {
   const r = meta && typeof meta === 'object' ? meta.room : null;
   if (!r || typeof r.code !== 'string' || !ROOM_RE.test(r.code) || r.v !== PHYS_VER || r.net !== NET_VER) return null;
   const n = (v, lo, hi) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, Math.floor(+v))) : lo);
-  return { code: r.code, host: str(r.host, 20) || '?', track: str(r.track, 40), players: n(r.players, 1, MAX_PLAYERS), max: MAX_PLAYERS, mode: r.mode === 'cup' ? 'cup' : 'free', round: n(r.round, 0, 10), rounds: n(r.rounds, 0, 10) };
+  return { code: r.code, host: str(r.host, 20) || '?', track: str(r.track, 40), players: n(r.players, 1, MAX_PLAYERS), max: n(r.max || MAX_PLAYERS, 2, MAX_PLAYERS),
+    mode: ['race', 'cup', 'free'].includes(r.mode) ? r.mode : 'free', live: r.live === true, round: n(r.round, 0, 10), rounds: n(r.rounds, 0, 10), bots: n(r.bots, 0, 7), lock: r.lock === true };
 }
 
 export class PublicDirectory extends Emitter {

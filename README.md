@@ -3,7 +3,7 @@
 Jeu de course contre-la-montre **low-poly** dans le navigateur, avec éditeur de circuits.
 C'est un jeu original : décors, véhicules, pièces, musique et circuits ont été conçus pour ce projet.
 
-Version actuelle : **bêta 0.31.4** · [historique des versions](CHANGELOG.md) · [architecture](docs/ARCHITECTURE.md) · [index des modules](docs/MODULES.md)
+Version actuelle : **bêta 0.32.0** · [historique des versions](CHANGELOG.md) · [architecture](docs/ARCHITECTURE.md) · [index des modules](docs/MODULES.md)
 
 ## Jouer
 
@@ -102,7 +102,9 @@ Le jeu s'**installe comme une application** (bouton d'installation du navigateur
 
 ### Multijoueur en direct
 
-- *Communauté > Multijoueur* : créer une salle, rejoindre avec un **code de 6 caractères** ou choisir un **salon public** ; jusqu'à 8 joueurs. **Course libre** (chacun à son rythme, voitures fantômes) ou **Championnat** : plusieurs circuits à la suite, départ commun sur une grille, points par place, classement en direct, collisions douces en option.
+- *Multijoueur > Salons* : la page **Jouer en ligne** : **partie rapide**, créer une salle, rejoindre avec un **code de 6 caractères** ou un lien, ou choisir un **salon public** ; jusqu'à 8 joueurs. **Course** (départ commun, une manche), **Championnat** (plusieurs circuits à la suite, points par place, classement général) ou **Course libre** (chacun à son rythme, voitures fantômes).
+- **Bots** (0.32.0) : jusqu'à 7 pilotes automatiques, du bronze au cristal, en Course et en Championnat ; chaque joueur calcule les mêmes (physique déterministe), sans trafic réseau.
+- **Salon en pleine page** : réglages de partie (bots, délai après la première arrivée, collisions douces, places, salle fermée, règles), outils de l'hôte (passer la main, exclure), **messages rapides** et journal de la salle. En course : position et **écarts en secondes** ; à l'arrivée : podium et revanche.
 - **Boucle asynchrone** : chacun a son chrono et recommence quand il veut (**R après l'arrivée**, sans repasser par le salon) ; on peut arriver en cours de route.
 - **Circuits** : intégrés, de la communauté (par ID) ou par code. **Retour au checkpoint : le chrono ne se remet pas à zéro.** Les adversaires lointains s'assombrissent.
 - Supabase Realtime ne sert qu'à se trouver et à négocier ; les positions (20 Hz) passent en **WebRTC pair à pair**. Voir `supabase/MULTI.md`.

@@ -6,7 +6,12 @@
 // Égalités : plus de victoires, puis meilleure MOYENNE des places (une manche sans arrivée compte comme la place après le dernier de cette manche), puis
 // ordre alphabétique de l'identifiant (stable chez tous). La moyenne, et non la somme : la somme avantageait celui qui avait joué moins de manches.
 
+import { cleanBots } from './bots.js';
+
 export const POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
+// Délai laissé aux autres après la première arrivée d'une manche (réglage de l'hôte, 0.32.0) : de 10 s à 2 min, 30 s par défaut.
+export const GRACE_MIN_MS = 10000, GRACE_MAX_MS = 120000, GRACE_DEFAULT_MS = 30000;
+export const cleanGrace = (ms) => (Number.isFinite(+ms) && +ms > 0 ? Math.max(GRACE_MIN_MS, Math.min(GRACE_MAX_MS, Math.round(+ms))) : GRACE_DEFAULT_MS);
 export const MAX_ROUNDS = 10;
 export const pointsFor = (position) => POINTS[position] || 0;      // position : 0 pour le premier
 
@@ -38,8 +43,11 @@ export function buildPlaylist(pool, { rounds = 3, random = Math.random } = {}) {
 }
 
 export class Championship {
-  // rounds : [{ id, name, sig }] ; collisions : les voitures se poussent-elles ?
-  constructor({ id = '', rounds = [], collisions = false } = {}) {
+  // rounds : [{ id, name, sig }] ; collisions : les voitures se poussent-elles ? bots : [{ id: 'bot:N', name, level }] (net/bots.js) ; grace : délai (ms) laissé
+  // aux autres après la première arrivée.
+  constructor({ id = '', rounds = [], collisions = false, bots = [], grace = GRACE_DEFAULT_MS } = {}) {
+    this.bots = cleanBots(bots);
+    this.grace = cleanGrace(grace);
     this.id = String(id).slice(0, 40);
     this.rounds = rounds.slice(0, MAX_ROUNDS).map((r) => ({ id: String(r.id).slice(0, 60), name: String(r.name || '').slice(0, 40), sig: String(r.sig || '').slice(0, 40) }));
     this.collisions = !!collisions;
@@ -117,9 +125,11 @@ export class Championship {
   }
 
   // Version compacte pour un arrivant en cours de championnat.
-  toJSON() { return { id: this.id, rounds: this.rounds, collisions: this.collisions, results: this.results, names: Object.fromEntries(this.names) }; }
+  isBot(id) { return this.bots.some((b) => b.id === id); }
+
+  toJSON() { return { id: this.id, rounds: this.rounds, collisions: this.collisions, bots: this.bots, grace: this.grace, results: this.results, names: Object.fromEntries(this.names) }; }
   static from(d) {
-    const c = new Championship({ id: d && d.id, rounds: (d && d.rounds) || [], collisions: d && d.collisions });
+    const c = new Championship({ id: d && d.id, rounds: (d && d.rounds) || [], collisions: d && d.collisions, bots: d && d.bots, grace: d && d.grace });
     if (d && d.names && typeof d.names === 'object') for (const [id, n] of Object.entries(d.names).slice(0, 16)) c.setName(String(id).slice(0, 60), n);
     for (const r of (d && Array.isArray(d.results) ? d.results : []).slice(0, c.rounds.length)) c.scoreRound(r.n, r.times || {}, r.order || Object.keys(r.times || {}));
     return c;

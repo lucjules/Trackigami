@@ -322,6 +322,7 @@ export class RaceSession {
       this._pendingRespawn = false;
     }
     if (this.state === 'racing') this.tick++;
+    if (this.bots && this.bots.length) this.botTick++;          // horloge des bots (0.32.0) : elle court depuis le GO, arrivée du joueur comprise
     this.lastInput = inp;
     this.prevQuat.copy(this.quat);
     if (this.cup && this.cup.collisions && this.state === 'racing') this._collide();      // collisions douces entre voitures (net/collide.js)
@@ -478,6 +479,7 @@ export class RaceSession {
       const col = rc.baseColor && rc.baseColor.getHexString ? '#' + rc.baseColor.getHexString() : '#ff4fd8';
       pts.push({ x: g.position.x, z: g.position.z, color: col, r: 3.2 });
     }
+    for (const b of this.bots || []) if (b.car.group.visible) pts.push({ x: b.car.group.position.x, z: b.car.group.position.z, color: b.color, r: 3 });
     pts.push({ x: this.renderPos.x, z: this.renderPos.z, color: '#ffffff', r: 4.2, ring: true });
     return pts;
   }
@@ -681,6 +683,7 @@ export class RaceSession {
     this._renderGhost(alpha, dt);
     this._renderSimGhosts(alpha, dt);
     this._renderRivals(alpha, dt);
+    if (this.bots && this.bots.length) this._renderBots(alpha, dt);
 
     // Caméra (interpolée entre deux pas de physique, race/camera.js)
     this._cameraRender(dt, alpha);
