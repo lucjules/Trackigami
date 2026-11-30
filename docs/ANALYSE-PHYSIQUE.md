@@ -2,7 +2,7 @@
 
 But : préparer une refonte complète de la physique, aujourd'hui très arcade, vers un comportement beaucoup plus réaliste. Sont visés les chocs, les roues dans le vide, la direction, la vitesse et la bascule en l'air. **Ce document est une analyse : rien n'est encore modifié dans le jeu.**
 
-**Comment lire les affirmations.** Tout ce qui décrit le jeu actuel vient de la lecture du code (`js/physics.js`, `js/physics/`, `js/simulation.js`, `js/verify.js`) et de ses documents (`docs/LOIS-PHYSIQUE.md`, `docs/ARCHITECTURE.md`, `docs/AUDIT-PHASE2-PHYSIQUE.md`), en version 0.34.0 (`PHYS_VER` 39). Les chiffres de coût sont des ordres de grandeur, à mesurer avant de décider. Rien n'a été essayé : aucun prototype de la nouvelle physique n'existe.
+**Comment lire les affirmations.** Tout ce qui décrit le jeu actuel vient de la lecture du code (`js/physics.js`, `js/physics/`, `js/simulation.js`, `js/verify.js`) et de ses documents (`docs/LOIS-PHYSIQUE.md`, `docs/ARCHITECTURE.md`, `docs/AUDIT-PHASE2-PHYSIQUE.md`), en version 0.34.0 (`PHYS_VER` 39). Les chiffres de coût sont des ordres de grandeur, à mesurer avant de décider. **Mise à jour 0.35.0** : une première version d'essai existe (V0, `js/physics/real.js`), activable sur la fiche d'un circuit (« 🧪 Physique réaliste »), pour sentir la conduite seulement. Voir la section 7.
 
 ---
 
@@ -124,6 +124,8 @@ C'est la partie la plus délicate. Aujourd'hui, ils ont une physique **à part**
 | **6. Pilote automatique** | nouveau pilote pour la physique réaliste : bots, fantômes, validation des circuits, défi du jour | il finit les circuits officiels |
 | **7. Contenus** | médailles, rythmes des fantômes, Académie, faisabilité des catégories ; circuits officiels (réglages « monde » ou nouvelle carrière) ; circuits de la communauté | médailles cohérentes ; aucun circuit officiel impossible |
 | **8. Mise en service** | profil « Réaliste » public d'abord (classements à part), retours des joueurs, puis bascule par défaut (`PHYS_VER`) ; serveur et déploiement dans l'ordre base → fonction → site | jouable sur téléphone à 60 images/s ; serveur dans son budget |
+
+**V0 d'essai (0.35.0, `js/physics/real.js`)** : un raccourci avant la phase 0, pour juger la sensation tôt. Elle couvre une partie de la phase 2 (corps rigide, 4 roues avec suspension et barres antiroulis, pneus à saturation dans un cercle de friction, moteur limité en puissance, aéro, contact de la caisse) **sans** déterminisme ni calibrage. Murs, rubans, autres véhicules et gravité inversée restent sur l'ancienne physique. Course jamais enregistrée. Les retours sur cette V0 serviront à écrire les cibles de la phase 0.
 
 Ordre de grandeur : les phases 1 à 4 sont le cœur (plusieurs semaines de travail chacune pour 1 et 3). Les phases 6 et 7 sont aussi lourdes que le moteur lui-même, parce que tout le contenu en dépend.
 

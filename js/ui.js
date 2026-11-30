@@ -264,7 +264,9 @@ export class UI {
       else lines.push('Toutes les médailles sont à toi ✦');
     }
     const rw = $('fin-reward');
-    if (info.incident) {
+    if (info.realistic) {
+      rw.innerHTML = '<small>🧪 Physique réaliste (essai) : arrivée non enregistrée (ni record, ni récompense, ni replay).</small>';
+    } else if (info.incident) {
       rw.innerHTML = '<small>Incident pendant la course : arrivée non enregistrée (ni record, ni récompense, ni replay).</small>';
     } else if (info.reward) {
       rw.innerHTML = `+${info.reward.coins} ◆ pièces${info.reward.first ? '<small>Bonus 1re fois ×2</small>' : ''}`;

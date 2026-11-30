@@ -1529,6 +1529,8 @@ body.hud-editing > section, body.hud-editing #touch { display: none !important; 
 .hub-ghosts .chip { font: inherit; font-size: 13px; color: var(--muted); background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
 .hub-ghosts .chip.on { color: var(--text); background: rgba(95, 242, 255, 0.16); border-color: var(--cyan); }
 .hub-ghosts .chip.rival.on { background: rgba(199, 125, 255, 0.22); border-color: #c77dff; }
+.hub-exp .chip.on { background: rgba(255, 170, 60, 0.2); border-color: #ffaa3c; }
+.hub-exp-hint { color: #ffc27a; }
 .hub-ghosts .chip:disabled { opacity: 0.45; cursor: default; }
 .hub-cats { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
 .hub-cats .meta { width: 100%; font-size: 13px; }

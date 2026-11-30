@@ -19369,9 +19369,10 @@ function placeAtRespawn(phys, r) {
 }
 var Simulation = class {
   // partial : test depuis le curseur (pas besoin des checkpoints). offTrackLimit : temps hors piste (s) avant la réapparition automatique.
-  constructor(track, { partial = false, offTrackLimit = OFF_TRACK_RESPAWN_S } = {}) {
+  // Physics : autre classe de physique (0.35.0 : l'essai de la physique réaliste, physics/real.js, passé par la course ; jamais en ligne, au rejeu ni sur le serveur).
+  constructor(track, { partial = false, offTrackLimit = OFF_TRACK_RESPAWN_S, Physics = CarPhysics } = {}) {
     this.track = track;
-    this.phys = new CarPhysics(track);
+    this.phys = new Physics(track);
     this.logic = new RaceLogic(track, {
       partial
     });
@@ -21669,4 +21670,4 @@ Deno.serve(createHandler({
   serviceKey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
   allowedOrigin: Deno.env.get("ALLOWED_ORIGIN") ?? "*"
 }));
-globalThis.__COPYTRACK_BUILD__ = "d30ede38679a98d0";
+globalThis.__COPYTRACK_BUILD__ = "ff6ed741f18f586e";
