@@ -10,7 +10,7 @@ import { DEFAULT_LOADOUT } from '../cosmetics.js';
 import { softCollide, presentState, PROTECT_S, yawKick } from '../net/collide.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { ProgressTracker, gridSpawn } from '../net/progress.js';
-import { botsOnGrid, botLabel } from '../net/bots.js';
+import { botsOnGrid, botLabel, laneRoom } from '../net/bots.js';
 import { GhostRunner, newGhostPose } from '../replay.js';
 import { createCar } from '../carModel.js';
 import { makeNameLabel } from '../remoteCar.js';
@@ -49,13 +49,13 @@ export const netMethods = {
   // temps est calculé d'avance, un peu à chaque image (_aheadBots), et s'affiche au tableau de la salle.
   _setupBots() {
     this.bots = [];
-    this.botTick = 0;
+    this.botTick = 0; this._packK = 0; this._botSnap = null;
     const cup = this.cup, path = this.track && this.track.path;
     const list = cup ? cup.bots : this.multi.bots;
     if (!Array.isArray(list) || !list.length || !path) return;
     if (cup && !Array.isArray(cup.roster)) return;
-    for (const b of botsOnGrid(cup ? cup.roster : list.map((x) => x.id), list, this.multi.trackId)) {
-      const runner = new GhostRunner(this.track, { bot: true, latK: 0.8, pace: b.pace, ...(cup ? { spawnAt: (lg) => gridSpawn(lg.spawnPoint(), b.slot, cup.count) } : {}) });
+    for (const b of botsOnGrid(cup ? cup.roster : list.map((x) => x.id), list, this.multi.trackId, !!cup)) {
+      const runner = new GhostRunner(this.track, { bot: true, latK: 0.8, pace: b.pace, driver: { ...b.driver, laneRoom: laneRoom(this.track) }, ...(cup ? { spawnAt: (lg) => gridSpawn(lg.spawnPoint(), b.slot, cup.count) } : {}) });
       const car = cup ? createCar(b.color) : createCar(null, { ghost: true, ghostColor: b.color });
       const label = makeNameLabel(botLabel(b.name));
       if (label) car.group.add(label);
@@ -68,16 +68,34 @@ export const netMethods = {
   // Course libre : temps des bots calculés d'avance, 150 pas par image au plus pour tous, 60 par bot (l'historique du fantôme garde ce qui est déjà calculé : l'affichage
   // relit le passé, il ne recalcule rien).
   _aheadBots() {
-    let budget = 150;
+    const alive = this.bots.filter((b) => !b.runner.done).length;
+    if (alive) this._stepBots(this._packK + Math.max(1, Math.floor(150 / alive)));
     for (const b of this.bots) {
-      if (b.reported || budget <= 0) continue;
-      const n = Math.min(budget, 60);
-      budget -= n;
-      b.runner.seek(b.runner.k + n);
+      if (b.reported) continue;
       if (b.runner.done) {
         b.reported = true;
         if (b.runner.logic.finished && this.multi && !this.multi.room.closed) this.multi.room.noteBotResult(b.id, b.name, b.runner.logic.steps);
       }
+    }
+  },
+
+  // (0.34.0) Les bots avancent ENSEMBLE, pas à pas : avant chaque pas, chacun reçoit la position des autres au même instant (Autopilot.traffic) pour les doubler ou
+  // les suivre sans leur rouler dedans. L'ordre est celui de la grille, le même chez tous : la simulation reste identique sur toutes les machines.
+  _stepBots(k) {
+    const bots = this.bots;
+    if (!bots || !bots.length) return;
+    const snap = this._botSnap || (this._botSnap = bots.map(() => ({ x: 0, y: 0, z: 0, vx: 0, vz: 0, done: false })));
+    bots.forEach((b, i) => { if (b.runner.bot) { b.runner.bot.traffic = snap; b.runner.bot.trafficSelf = i; } });
+    while (this._packK < k) {
+      let alive = 0;
+      for (let i = 0; i < bots.length; i++) {
+        const r = bots[i].runner, ph = r.phys, o = snap[i];
+        o.x = ph.pos.x; o.y = ph.pos.y; o.z = ph.pos.z; o.vx = ph.vel.x; o.vz = ph.vel.z; o.done = r.done;
+        if (!r.done) alive++;
+      }
+      if (!alive) { this._packK = k; break; }
+      for (const b of bots) if (!b.runner.done) b.runner.step();
+      this._packK++;
     }
   },
 
@@ -86,6 +104,7 @@ export const netMethods = {
     const free = !this.cup;
     if (free) this._aheadBots();
     const k = free ? (this.state === 'countdown' ? 0 : this.logic.steps) : this.botTick, now = performance.now();
+    this._stepBots(k);                                   // (course libre : déjà calculés d’avance, sauf si le joueur a rattrapé le calcul)
     for (const b of this.bots) {
       const p = b.runner.poseAt(k, b.pose);
       if (!free && b.runner.done && !b.reported) {
@@ -254,7 +273,7 @@ export const netMethods = {
     // celui du même pas de course que le nôtre (botTick) ; ni en boucle, ni arrivés.
     for (const b of this.bots || []) {
       if (b.runner.done) continue;
-      b.runner.seek(this.botTick);
+      this._stepBots(this.botTick);
       const bp = b.runner.phys;
       if (b.runner.k !== this.botTick || bp.mode === 'ribbon') continue;
       others.push({ id: b.id, pos: bp.pos, vel: bp.vel, fwd: bp.fwd, fixed: true });

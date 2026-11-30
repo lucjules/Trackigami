@@ -98,7 +98,8 @@ export class GhostRunner {
   // ghost : enregistre aussi le fantôme (une pose tous les GHOST_EVERY pas, comme la course en direct) : c'est ce que la fonction serveur range avec un record.
   // pace : rythme du pilote automatique (js/pace.js) ; absent, le pilote est celui d'avant (le fantôme or, à l'identique).
   // spawnAt(logic) : place de départ imposée (bot du multijoueur sur la grille : net/bots.js) ; absent, le départ du circuit, comme avant.
-  constructor(track, { inputs = null, bot = false, latK = 0.8, ghost = false, pace = null, spawnAt = null } = {}) {
+  // driver : réglages du pilote ajoutés à ceux du rythme (bots du multijoueur : couloir latéral, style ; net/bots.js) ; absent, le pilote d'avant.
+  constructor(track, { inputs = null, bot = false, latK = 0.8, ghost = false, pace = null, spawnAt = null, driver = null } = {}) {
     this.spawnAt = spawnAt;
     this.gRec = ghost ? [] : null;       // x, y, z, qx, qy, qz, qw par échantillon
     this.gVeh = [];                      // changements de véhicule : [image, id]
@@ -107,7 +108,7 @@ export class GhostRunner {
     this.phys = this.sim.phys;
     this.logic = this.sim.logic;
     this.rep = inputs ? decodeInputs(inputs) : null;
-    this.bot = bot && track.path ? new Autopilot(track.path, pace == null ? { latLimit: 56 * latK } : paceOptions(pace, track.path, 56 * latK)) : null;
+    this.bot = bot && track.path ? new Autopilot(track.path, { ...(pace == null ? { latLimit: 56 * latK } : paceOptions(pace, track.path, 56 * latK)), ...(driver || {}) }) : null;
     this.hist = new Float32Array(HIST_STRIDE * 1024);
     this.reset();
   }
