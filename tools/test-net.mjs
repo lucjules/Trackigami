@@ -1321,9 +1321,9 @@ function duel(va, vb, gap, D, steps = 480) {
   }
   return { vA: A.vel.x, vB: B.vel.x, maxDv };
 }
-const STEP_CAP = MAX_DV_TOTAL;     // m/s : variation de vitesse maximale par pas de 1/120 s, toutes voitures confondues (2,5 m/s : 300 m/s², ≈ 31 g)
+const STEP_CAP = MAX_DV_TOTAL;     // m/s : variation de vitesse maximale par pas de 1/120 s, toutes voitures confondues (0.33.0 : 5 m/s, 600 m/s², ≈ 61 g ; 2,5 avant)
 await test('face-à-face 2 × 50 m/s (TECH-041) : Δv plafonnée par pas, échange symétrique, jamais amplifié', () => {
-  assert.equal(STEP_CAP, 2.5);
+  assert.equal(STEP_CAP, 5);
   for (const D of [0, 0.1, 0.25]) {
     const r = duel(50, -50, 6, D);
     assert.ok(r.maxDv <= STEP_CAP + 1e-9, `face-à-face 2 × 50 m/s (retard ${D} s) : Δv par pas ${r.maxDv.toFixed(2)} m/s`);

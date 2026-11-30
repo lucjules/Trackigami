@@ -7,7 +7,7 @@ import { checkpointProgress, legFraction } from '../net/progress.js';
 import { PIECES, tileCenter } from '../pieces.js';
 import { PRIO } from '../hudMessages.js';
 import { DEFAULT_LOADOUT } from '../cosmetics.js';
-import { softCollide, presentState, PROTECT_S } from '../net/collide.js';
+import { softCollide, presentState, PROTECT_S, yawKick } from '../net/collide.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { ProgressTracker, gridSpawn } from '../net/progress.js';
 import { botsOnGrid, botLabel } from '../net/bots.js';
@@ -102,6 +102,8 @@ export const netMethods = {
       const a = this.state === 'countdown' ? 1 : alpha;
       g.position.set(p.prev.x + (p.pos.x - p.prev.x) * a, p.prev.y + (p.pos.y - p.prev.y) * a, p.prev.z + (p.pos.z - p.prev.z) * a);
       g.quaternion.slerpQuaternions(b.pq, b.q, a);
+      // (0.33.0) bot percuté : recul visuel qui s'amortit en ~0,3 s (affichage seulement)
+      if (b.nudge) { const f = Math.exp(-(now - b.nudge.at) / 140); if (f < 0.02) b.nudge = null; else { g.position.x += b.nudge.x * f; g.position.z += b.nudge.z * f; } }
       this._ghostVehicle(b.car, p.vehicle, Math.abs(k - (b.lastSteps ?? k)) > 2);
       b.lastSteps = k;
       b.car.update(dt, now / 1000);
@@ -255,9 +257,37 @@ export const netMethods = {
       b.runner.seek(this.botTick);
       const bp = b.runner.phys;
       if (b.runner.k !== this.botTick || bp.mode === 'ribbon') continue;
-      others.push({ id: b.id, pos: bp.pos, vel: bp.vel, fixed: true });
+      others.push({ id: b.id, pos: bp.pos, vel: bp.vel, fwd: bp.fwd, fixed: true });
     }
-    softCollide(p, others, { memo: contacts });                         // (même sans voiture proche : les contacts finis sont oubliés)
+    const out = this._colOut || (this._colOut = {});
+    softCollide(p, others, { memo: contacts, out });                    // (même sans voiture proche : les contacts finis sont oubliés)
+    // (0.33.0) Rotation d'un choc décentré (net/collide.js : yawKick) : le cap tourne, au sol et dans le sens normal de la gravité seulement (au plafond, le sens de
+    // rotation du cap est inversé : on ne s'y risque pas).
+    if (out.spin && p.grounded && (typeof p._upSign !== 'function' || p._upSign() > 0)) p.yaw += yawKick(out.spin);
+    if (out.fresh.length || out.scrape > 3) this._collideFx(out);
+  },
+
+  // (0.33.0) Ce qu'on ressent d'un choc entre voitures : bruit sourd, étincelles au point de contact, secousse de la caméra, vibration de la manette ; en se frottant,
+  // des étincelles et un crissement léger. Un bot percuté recule un instant à l'écran (sa trajectoire, elle, ne change pas : elle est la même chez tous).
+  _collideFx(out) {
+    const app = this.app;
+    if (!app || !app.audio || !app.particles || !app.input) return;
+    for (const f of out.fresh) {
+      const hit = f.impact;
+      if (hit < 1.2) continue;
+      app.audio.thud(Math.min(26, 5 + hit * 1.3));
+      app.input.rumble(Math.min(1, 0.15 + hit * 0.05), 0.35, 120);
+      app.particles.burst(f.x, f.y + 0.7, f.z, Math.min(18, 4 + Math.round(hit * 0.8)), 6 + Math.min(6, hit * 0.2), 0.35, 0.4, '#ffd27a', 12);
+      this.shake = Math.max(this.shake, Math.min(0.5, 0.06 + hit * 0.022));
+      if (f.fixed && this.bots) {
+        const b = this.bots.find((x) => x.id === f.id);
+        if (b) { const a = Math.min(0.6, 0.12 + hit * 0.02); b.nudge = { x: -f.nx * a, z: -f.nz * a, at: performance.now() }; }
+      }
+    }
+    if (out.scrape > 3 && (this._scrapeT = (this._scrapeT || 0) + 1) % 8 === 0) {
+      app.particles.burst(out.sx, out.sy + 0.6, out.sz, 3, 5, 0.25, 0.3, '#ffe9a8', 10);
+      app.audio.noise(0.07, 2400, Math.min(0.06, out.scrape * 0.003), 'bandpass');
+    }
   },
 
   // Fin de manche décidée par l'hôte (temps écoulé pour ceux qui n'ont pas fini) : la voiture est arrêtée, sans temps.

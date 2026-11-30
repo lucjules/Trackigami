@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test, finish, precondition } from './harness.mjs';
 import { POINTS, Championship, buildPlaylist, poolFor, liveOrder, pointsFor, MAX_ROUNDS } from '../js/net/championship.js';
 import { ProgressTracker, checkpointProgress, gridSpawn, GRID_COLS } from '../js/net/progress.js';
-import { softCollide, presentState, CAR_R, MAX_DV_STEP, MAX_LEAD_S, RESTITUTION } from '../js/net/collide.js';
+import { softCollide, presentState, CAR_R, MAX_DV_STEP, MAX_LEAD_S, RESTITUTION, CAR_HALF_W, CAR_HALF_LEN, MAX_DV_TOTAL, MAX_SPIN_STEP, MAX_YAW_STEP, segClosest, yawKick } from '../js/net/collide.js';
 import { Room, FINISH_GRACE_MS, RESULTS_MS, MAX_ROUND_MS } from '../js/net/room.js';
 import { RESUME_MS, RETRY_MS, saveResume, loadResume, clearResume } from '../js/net/resume.js';
 import { Emitter } from '../js/net/signaling.js';
@@ -314,6 +314,81 @@ function lan(ids, { code = 'ABC234' } = {}) {
   return env;
 }
 const ROUNDS = [{ id: 'b-un-a1', name: 'Un' }, { id: 'b-deux-b2', name: 'Deux' }];
+
+console.log('Chocs entre voitures : forme, frottement, rotation, effets (0.33.0)');
+{
+  const N = { x: 0, y: 0, z: -1 }, S = { x: 0, y: 0, z: 1 }, E = { x: 1, y: 0, z: 0 };
+  const cap = (x, z, vx = 0, vz = 0, fwd = N) => ({ pos: { x, y: 0, z }, vel: { x: vx, y: 0, z: vz }, fwd });
+  const touches = (a, b) => softCollide({ ...a, pos: { ...a.pos }, vel: { ...a.vel } }, [b]) > 0;
+  // Deux joueurs, chacun applique sa part (sans retard), comme RaceSession._collide ; renvoie les vitesses finales et la rotation cumulée.
+  const duel = (A, B, steps = 360) => {
+    const mA = new Map(), mB = new Map(); let spinA = 0, spinB = 0;
+    for (let i = 0; i < steps; i++) {
+      const sA = { pos: { ...A.pos }, vel: { ...A.vel }, fwd: A.fwd }, sB = { pos: { ...B.pos }, vel: { ...B.vel }, fwd: B.fwd }, oA = {}, oB = {};
+      softCollide(A, [{ id: 'b', ...sB }], { memo: mA, out: oA }); softCollide(B, [{ id: 'a', ...sA }], { memo: mB, out: oB });
+      spinA += oA.spin || 0; spinB += oB.spin || 0;
+      for (const c of [A, B]) { c.pos.x += c.vel.x / 120; c.pos.z += c.vel.z / 120; }
+    }
+    return { A, B, spinA, spinB };
+  };
+  test('forme réelle : une capsule de 4,6 × 2 m orientée comme la voiture (par l\'arrière : contact à 4,6 m ; côte à côte : à 2 m) ; sans orientation, le disque d\'avant', () => {
+    const L = 2 * (CAR_HALF_LEN + CAR_HALF_W), W = 2 * CAR_HALF_W;
+    assert.equal(L, 4.6); assert.equal(W, 2);
+    assert.ok(touches(cap(0, L - 0.05), cap(0, 0)) && !touches(cap(0, L + 0.05), cap(0, 0)), 'l\'une derrière l\'autre');
+    assert.ok(touches(cap(W - 0.05, 0), cap(0, 0)) && !touches(cap(W + 0.05, 0), cap(0, 0)), 'côte à côte');
+    assert.ok(!touches(cap(2.2, 0), cap(0, 0)), 'à 2,2 m côte à côte, plus de « pare-chocs invisible » (le disque se touchait à 2,3 m)');
+    assert.ok(touches(cap(0, 4), cap(0, 0)) && !touches(car(0, 4), car(0, 0)), 'à 4 m l\'une derrière l\'autre : la capsule touche, le disque ne voyait rien (2 m d\'enfoncement)');
+    assert.ok(touches(cap(2.8, 0, 0, 0, E), cap(0, 0)) && !touches(cap(3.5, 0, 0, 0, E), cap(0, 0)), 'en travers : le nez de l\'une contre le flanc de l\'autre');
+  });
+  test('points les plus proches de deux segments ; parallèles : le milieu de la partie commune (pas un bout)', () => {
+    assert.deepEqual(segClosest(0, -1, 0, 1, 3, -1, 3, 1).map((v) => +v.toFixed(6)), [0, 0, 3, 0]);
+    assert.deepEqual(segClosest(0, -1, 0, 1, 2, 0.5, 2, 3).map((v) => +v.toFixed(6)), [0, 0.75, 2, 0.75], 'chevauchement de [0,5 ; 1] : milieu 0,75');
+    assert.deepEqual(segClosest(-1, 0, 1, 0, 0, 2, 0, 5).map((v) => +v.toFixed(6)), [0, 0, 0, 2], 'en T');
+  });
+  test('rattrapage par l\'arrière : même échange qu\'avant (pas doublé), aucune rotation ; frontal 2 × 45 m/s : les voitures REBONDISSENT (avant : elles se traversaient)', () => {
+    const r = duel(cap(0, 8, 0, -40), cap(0, 0, 0, -30));
+    assert.ok(Math.abs(r.A.vel.z + 33.25) < 0.6 && Math.abs(r.B.vel.z + 36.75) < 0.6, `${r.A.vel.z.toFixed(2)} / ${r.B.vel.z.toFixed(2)}`);
+    assert.ok(Math.abs(r.spinA) < 0.01 && Math.abs(r.spinB) < 0.01, 'choc centré : pas de rotation');
+    for (const v of [30, 45]) {
+      const h = duel(cap(0, 10, 0, -v), cap(0, -10, 0, v, S));
+      assert.ok(h.A.vel.z > 0 && h.B.vel.z < 0, `frontal 2 × ${v} : renvoyées (${h.A.vel.z.toFixed(1)} / ${h.B.vel.z.toFixed(1)})`);
+      assert.ok(Math.abs(h.A.vel.z - RESTITUTION * v) < 1.5 && Math.abs(h.A.vel.z + h.B.vel.z) < 0.5, 'rebond ≈ restitution, symétrique');
+    }
+  });
+  test('choc décentré : la voiture touchée tourne (sens physique), jamais plus de MAX_SPIN_STEP par pas ; le coup de cap est borné', () => {
+    // A roule doucement vers −z ; B l'emboutit par la gauche, sur l'arrière : l'arrière de A part vers +x, son nez vers −x : son cap augmente (fwd = (−sin cap, −cos cap)).
+    const h = duel(cap(0, 0, 0, -1), cap(-6, 1.6, 20, 0, E), 120);
+    assert.ok(h.spinA > 0.3, 'A tourne : ' + h.spinA.toFixed(2));
+    const me = cap(0, 0, 0, -1), out = {}, memo = new Map();
+    let worst = 0;
+    for (let i = 0; i < 60; i++) { softCollide(me, [{ id: 'x', pos: { x: -2.6, y: 0, z: 1.6 }, vel: { x: 60, y: 0, z: 0 }, fwd: E }], { memo, out }); worst = Math.max(worst, Math.abs(out.spin || 0)); }
+    assert.ok(worst <= MAX_SPIN_STEP + 1e-9, 'rotation par pas bornée : ' + worst);
+    assert.equal(yawKick(100), MAX_YAW_STEP); assert.equal(yawKick(-100), -MAX_YAW_STEP); assert.equal(yawKick(NaN), 0);
+  });
+  test('frottement : deux voitures pressées l\'une contre l\'autre se freinent (la plus rapide ralentit, la plus lente est entraînée), sans jamais inverser la glissade', () => {
+    const A = cap(1.9, 0, 0, -40), B = cap(0, 0, 0, -30), mA = new Map(), mB = new Map();
+    for (let i = 0; i < 60; i++) {
+      A.vel.x = -1; B.vel.x = 1;                                         // chacun braque vers l'autre (les deux restent au contact)
+      const sA = { pos: { ...A.pos }, vel: { ...A.vel }, fwd: N }, sB = { pos: { ...B.pos }, vel: { ...B.vel }, fwd: N };
+      softCollide(A, [{ id: 'b', ...sB }], { memo: mA }); softCollide(B, [{ id: 'a', ...sA }], { memo: mB });
+      for (const c of [A, B]) { c.pos.x += c.vel.x / 120; c.pos.z += c.vel.z / 120; }
+    }
+    assert.ok(A.vel.z > -40 && B.vel.z < -30, `frottés : ${A.vel.z.toFixed(2)} / ${B.vel.z.toFixed(2)}`);
+    assert.ok(A.vel.z < B.vel.z + 1e-9, 'la plus rapide reste devant ou à égalité : la glissade n\'est jamais inversée');
+  });
+  test('bot (voiture fixe) : on prend tout le choc et on rebondit ; Δv par pas toujours bornée', () => {
+    const A = cap(0, 6, 0, -30), memo = new Map(); let worst = 0;
+    for (let i = 0; i < 120; i++) { const v = { ...A.vel }; softCollide(A, [{ id: 'bot:1', pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, fwd: N, fixed: true }], { memo }); worst = Math.max(worst, Math.hypot(A.vel.x - v.x, A.vel.z - v.z)); A.pos.z += A.vel.z / 120; }
+    assert.ok(Math.abs(A.vel.z - 30 * RESTITUTION) < 1, 'renvoyé à ≈ restitution × 30 m/s : ' + A.vel.z.toFixed(2));
+    assert.ok(worst <= MAX_DV_TOTAL + 1e-9);
+  });
+  test('effets : un contact NEUF est signalé une fois (force d\'approche, point de contact, normale), pas à chaque pas ; le frottement est mesuré', () => {
+    const A = cap(0, 4.7, 0, -20), memo = new Map(), seen = [];
+    for (let i = 0; i < 30; i++) { const out = {}; softCollide(A, [{ id: 'b', pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: -5 }, fwd: N }], { memo, out }); seen.push(...out.fresh); A.pos.z += A.vel.z / 120; }
+    assert.equal(seen.length, 1);
+    assert.ok(Math.abs(seen[0].impact - 15) < 0.5 && Math.abs(seen[0].nz - 1) < 1e-6 && seen[0].z > 1 && seen[0].z < 3.5, JSON.stringify(seen[0]));
+  });
+}
 
 console.log('Championnat : protocole du salon');
 await test('un championnat de bout en bout : départ commun sur la grille, arrivées, clôture, manche suivante, classement final', async () => {

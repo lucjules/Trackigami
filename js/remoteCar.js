@@ -53,6 +53,7 @@ export class RemoteCar {
     this.vehicle = 'car';
     this.pos = new THREE.Vector3();    // dernière position affichée et vitesse (collisions douces d'une manche)
     this.vel = new THREE.Vector3();
+    this.fwd = new THREE.Vector3(0, 0, -1);   // (0.33.0) nez de la voiture affichée : forme des collisions (capsule orientée, net/collide.js)
     this.prog = 0;                       // avancement sur le circuit (0 à 1), du dernier paquet reçu
     this.finished = false;               // a franchi l'arrivée (drapeau du dernier paquet)
     this.shown = false;           // a déjà été vue (la première apparition n'anime pas de transformation)
@@ -87,7 +88,7 @@ export class RemoteCar {
     this.group.visible = true;
     this.group.position.copy(s.pos);
     this.group.quaternion.copy(s.quat);
-    this.pos.copy(s.pos); this.vel.copy(s.vel);
+    this.pos.copy(s.pos); this.vel.copy(s.vel); this.fwd.set(0, 0, -1).applyQuaternion(s.quat);
     const last = this.buffer.latest;
     if (last) { this.prog = last.prog; this.finished = !!(last.flags & 1); }
     // Même animation de transformation que le joueur (instantanée à la première apparition et après une téléportation), roues qui tournent avec la vitesse.
