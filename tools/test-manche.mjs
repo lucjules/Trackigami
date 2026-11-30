@@ -15,6 +15,11 @@ import { Simulation } from '../js/simulation.js';
 import { scriptTrack } from '../js/track.js';
 import { Autopilot } from '../js/autopilot.js';
 import { PHYS_VER, NET_VER } from '../js/version.js';
+import { makeBots, cleanBots, botPace, botsOnGrid, isBotId, MAX_BOTS, DEFAULT_PACES } from '../js/net/bots.js';
+import { GapTracker, leaderGaps, fmtGap } from '../js/net/gaps.js';
+import { EMOTES } from '../js/net/room.js';
+import { GhostRunner } from '../js/replay.js';
+import { GHOST_PACES } from '../js/ghostPaces.js';
 
 const seeded = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
@@ -865,7 +870,9 @@ await test('arrivant pendant une « Course » (GAME-008) : circuit visible et «
 console.log('Annuaire des salons publics');
 test('fiche : valide, bornée, d\'une version compatible seulement ; jamais de balisage', () => {
   const ok = { room: { code: 'ABC234', host: 'Ana', track: 'Un', players: 3, max: 8, mode: 'cup', round: 2, rounds: 4, v: PHYS_VER, net: NET_VER } };
-  assert.deepEqual(cleanListing(ok), { code: 'ABC234', host: 'Ana', track: 'Un', players: 3, max: 8, mode: 'cup', round: 2, rounds: 4 });
+  assert.deepEqual(cleanListing(ok), { code: 'ABC234', host: 'Ana', track: 'Un', players: 3, max: 8, mode: 'cup', live: false, round: 2, rounds: 4, bots: 0, lock: false });
+  // (0.32.0) une « Course » garde son mode, une salle fermée et ses bots sont annoncés, des places réduites aussi
+  assert.deepEqual(cleanListing({ room: { ...ok.room, mode: 'race', live: true, bots: 3, lock: true, max: 4 } }), { code: 'ABC234', host: 'Ana', track: 'Un', players: 3, max: 4, mode: 'race', live: true, round: 2, rounds: 4, bots: 3, lock: true });
   for (const bad of [null, {}, { room: null }, { room: { ...ok.room, code: 'abc' } }, { room: { ...ok.room, code: 'ABC0O1' } }, { room: { ...ok.room, v: PHYS_VER - 1 } }, { room: { ...ok.room, net: NET_VER + 1 } }]) assert.equal(cleanListing(bad), null);
   const wild = cleanListing({ room: { ...ok.room, host: '<img src=x onerror=1>' + 'z'.repeat(99), track: 'a\u0000b', players: 1e9, mode: 'x', round: -4, rounds: 'x' } });
   assert.ok(!/[<>]/.test(wild.host) && wild.host.length <= 20); assert.equal(wild.track, 'ab'); assert.equal(wild.players, 8); assert.equal(wild.mode, 'free'); assert.equal(wild.round, 0); assert.equal(wild.rounds, 0);
@@ -893,6 +900,146 @@ await test('l\'hôte annonce sa fiche, qui suit le salon et disparaît quand il 
   dirHost.retract();
   assert.deepEqual(seen.at(-1), [], 'la fiche disparaît');
   stop(); dirHost.close(); dirGuest.close(); env.end();
+});
+
+
+console.log('Bots, réglages de la salle, outils de l\'hôte, messages rapides, écarts (0.32.0)');
+test('bots : liste bornée et validée, noms sans doublon, niveaux « mélangés » du plus fort au plus faible, identifiants « bot:N »', () => {
+  const b = makeBots(9, 'mix', seeded(4));
+  assert.equal(b.length, MAX_BOTS); assert.equal(new Set(b.map((x) => x.name)).size, MAX_BOTS);
+  assert.deepEqual(b.map((x) => x.level).slice(0, 5), ['cristal', 'or', 'argent', 'bronze', 'cristal']);
+  assert.ok(b.every((x) => isBotId(x.id))); assert.equal(makeBots(-3).length, 0); assert.ok(makeBots(2, 'x').every((x) => x.level === 'or'));
+  assert.deepEqual(cleanBots([{ id: 'bot:1', name: '<b>' + 'z'.repeat(40), level: 'or' }, { id: 'bot:1' }, { id: 'bot:9' }, { id: 'a' }, null, { id: 'bot:2', level: 'diamant' }]),
+    [{ id: 'bot:1', name: 'b' + 'z'.repeat(15), level: 'or' }, { id: 'bot:2', name: 'Bot', level: 'or' }]);
+  assert.deepEqual(cleanBots('x'), []); assert.ok(!isBotId('bot:8') && !isBotId('bot:0') && isBotId('bot:7'));
+});
+test('bots : rythme calibré du circuit quand il est dans la table (sinon un rythme moyen), un peu moins vite pour chaque bot du même niveau', () => {
+  const [name, e] = Object.entries(GHOST_PACES)[0];
+  const key = `b-${name}-${e.h}`;
+  assert.equal(botPace(key, 'cristal'), e.p[0]); assert.equal(botPace(key, 'bronze'), e.p[3]);
+  assert.equal(botPace(`b-${name}-autre`, 'or'), DEFAULT_PACES.or, 'circuit modifié : rythme moyen');
+  assert.equal(botPace('c:uuid', 'argent'), DEFAULT_PACES.argent);
+  assert.ok(botPace(key, 'or', 1) < botPace(key, 'or', 0));
+  const g = botsOnGrid(['a', 'bot:2', 'b', 'bot:1', 'bot:3'], [{ id: 'bot:1', name: 'X', level: 'or' }, { id: 'bot:2', name: 'Y', level: 'or' }, { id: 'bot:3', name: 'Z', level: 'cristal' }], key);
+  assert.deepEqual(g.map((x) => [x.id, x.slot, x.rank]), [['bot:2', 1, 0], ['bot:1', 3, 1], ['bot:3', 4, 0]]);
+});
+test('bot sur la grille : simulation déterministe (deux exécutions identiques au pas près), elle part de SA place et arrive', () => {
+  const def = BUILTIN_TRACKS[0], track = buildBuiltin(def);
+  const run = (slot) => { const r = new GhostRunner(track, { bot: true, latK: 0.8, pace: 0.9, spawnAt: (lg) => gridSpawn(lg.spawnPoint(), slot, 6) }); const p0 = { ...r.phys.pos }; let k = 0; while (!r.done && k < 120 * 200) { r.step(); k++; } return { p0, steps: r.logic.steps, done: r.done, fin: r.logic.finished }; };
+  const a = run(5), b = run(5), c = run(0);
+  assert.ok(a.done && a.fin, 'il arrive'); assert.equal(a.steps, b.steps, 'même temps, au pas près'); assert.deepEqual(a.p0, b.p0);
+  assert.ok(Math.hypot(a.p0.x - c.p0.x, a.p0.z - c.p0.z) > 5, 'deux places différentes sur la grille');
+  // Sans place imposée : rien ne change pour le fantôme de médaille (départ du circuit)
+  const g = new GhostRunner(track, { bot: true, latK: 0.8 }), s = new Simulation(track); const sp = s.start();
+  assert.deepEqual([g.phys.pos.x, g.phys.pos.z], [s.phys.pos.x, s.phys.pos.z]); assert.ok(sp);
+});
+await test('bots en course : sur la grille derrière les joueurs, noms annoncés, la manche les attend, leurs arrivées comptent (points compris) ; pas sur un circuit sans ligne', async () => {
+  const env = lan(); const [a, b] = [await env.add('Ana', 'a'), await env.add('Ben', 'b')];
+  await env.open();
+  const bots = makeBots(3, 'mix', seeded(2));
+  assert.equal(a.startCup({ rounds: ROUNDS, bots, grace: 15000 }), true);
+  for (const r of [a, b]) {
+    const st = env.events[r.selfId].start[0];
+    assert.deepEqual(st.cup.roster, ['a', 'b', 'bot:1', 'bot:2', 'bot:3'], r.selfId + ' : les bots derrière');
+    assert.equal(st.cup.count, 5); assert.deepEqual(st.cup.bots.map((x) => x.id), ['bot:1', 'bot:2', 'bot:3']);
+    assert.ok(r.cup.names.get('bot:1').startsWith('🤖 '), 'un bot se voit comme tel'); assert.equal(r.cup.grace, 15000);
+    assert.ok(r.isBot('bot:2') && !r.isBot('b'));
+  }
+  assert.equal(b.botFinish('b', 4000), false, 'un joueur n\'est pas un bot'); assert.equal(b.botFinish('bot:9', 4000), false);
+  a.reportFinish(5000); b.reportFinish(5100);
+  assert.equal(a.cupState.phase, 'racing', 'la manche attend les bots');
+  for (const r of [a, b]) { r.botFinish('bot:1', 4800); r.botFinish('bot:2', 5200); }
+  assert.equal(a.botFinish('bot:1', 4700), false, 'une seule arrivée par bot');
+  assert.equal(a.liveEntries(() => 0).find((e) => e.id === 'bot:3').gone, false, 'un bot n\'est jamais « parti »');
+  env.clock.t += 15001; a._cupTick();                                     // délai réglé à 15 s (le 3e bot est trop lent)
+  const ev = env.events.b.round[0];
+  assert.deepEqual(ev.result.order, ['bot:1', 'a', 'b', 'bot:2', 'bot:3']); assert.equal(ev.result.points['bot:1'], 10); assert.equal(ev.result.times['bot:3'], null);
+  // Manche 2 : la grille suit le classement (bots compris).
+  env.clock.t += RESULTS_MS; a._cupTick();
+  assert.deepEqual(env.events.a.start[1].cup.roster, ['bot:1', 'a', 'b', 'bot:2', 'bot:3']);
+  // Un hôte qui ne sait pas faire rouler les bots sur le circuit : pas de bot sur la grille.
+  env.end();
+  const env2 = lan(); const [c] = [await env2.add('Cléo', 'c')];
+  c.botTrackOk = () => false;
+  c.startCup({ rounds: ROUNDS, bots });
+  assert.deepEqual(env2.events.c.start[0].cup.roster, ['c']);
+  env2.end();
+});
+await test('bots : jamais plus de 8 voitures sur la grille ; la revanche (même championnat) garde les bots', async () => {
+  const env = lan(); const rs = [];
+  for (const [i, n] of ['Ana', 'Ben', 'Cléo', 'Dan', 'Eva', 'Fay'].entries()) rs.push(await env.add(n, 'p' + i));
+  await env.open();
+  rs[0].startCup({ rounds: [ROUNDS[0]], bots: makeBots(7) });
+  const roster = env.events.p0.start[0].cup.roster;
+  assert.equal(roster.length, 8); assert.equal(roster.filter(isBotId).length, 2);
+  const j = Championship.from(JSON.parse(JSON.stringify(rs[0].cup.toJSON())));
+  assert.equal(j.bots.length, 7); assert.equal(j.grace, FINISH_GRACE_MS);
+  env.end();
+});
+await test('réglages de la salle : places et salle fermée, annoncés à tous et dans la présence ; un arrivant est refusé avec un message clair ; l\'hôte seul les règle', async () => {
+  const env = lan(); const [a, b] = [await env.add('Ana', 'a'), await env.add('Ben', 'b')];
+  await env.open();
+  assert.equal(b.setConfig({ max: 3 }), false, 'un invité ne règle rien');
+  assert.equal(a.setConfig({ max: 2 }), true);
+  assert.equal(b.capacity, 2); assert.equal(a.meta.max, 2);
+  await assert.rejects(env.add('Cléo', 'c'), (e) => e.code === 'full' && /2 joueurs/.test(e.message));
+  a.setConfig({ max: 8, locked: true });
+  assert.equal(b.locked, true);
+  await assert.rejects(env.add('Dan', 'd'), (e) => e.code === 'locked');
+  a.setConfig({ locked: false });
+  const e = await env.add('Eva', 'e'); await env.open();
+  assert.ok(a.members.has('e') && a.members.get('e').link === 'open', 'rouverte : on entre');
+  assert.equal(e.capacity, 8, 'l\'arrivant reçoit les réglages');
+  assert.equal(a.setConfig({ max: 99 }) && a.capacity, 8); a.setConfig({ max: 0 }); assert.equal(a.capacity, 8, 'invalide : 8');
+  env.end();
+});
+await test('exclusion : seulement par l\'hôte ; l\'exclu quitte la salle, les autres ne le relient plus jamais', async () => {
+  const env = lan(); const [a, b, c] = [await env.add('Ana', 'a'), await env.add('Ben', 'b'), await env.add('Cléo', 'c')];
+  await env.open();
+  let kicked = 0; c.on('kicked', () => kicked++);
+  assert.equal(b.kick('c'), false, 'un invité n\'exclut personne'); assert.equal(c.closed, false);
+  b._onMessage('b', 'ctl', { k: 'kick', id: 'c' });
+  assert.equal(a.kick('a'), false);
+  assert.equal(a.kick('c'), true);
+  assert.equal(kicked, 1); assert.equal(c.closed, true);
+  assert.ok(!a.members.has('c') && !b.members.has('c'));
+  b._onPeer('c', { name: 'Cléo', v: PHYS_VER, net: NET_VER, c: null });
+  assert.ok(!b.members.has('c'), 'plus jamais relié');
+  env.end();
+});
+await test('passer la main : le joueur choisi devient l\'hôte chez tous, l\'ancien redevient invité ; un invité ne peut pas', async () => {
+  const env = lan(); const [a, b, c] = [await env.add('Ana', 'a'), await env.add('Ben', 'b'), await env.add('Cléo', 'c')];
+  await env.open();
+  assert.equal(b.passHost('c'), false);
+  assert.equal(a.passHost('c'), true);
+  for (const r of [a, b, c]) assert.equal(r.hostId, 'c', r.selfId);
+  assert.equal(c.isHost, true); assert.equal(c.meta.host, true); assert.equal(a.isHost, false); assert.equal(a.meta.host, false);
+  assert.equal(c.startCup({ rounds: ROUNDS }), true, 'le nouvel hôte lance');
+  assert.equal(env.events.a.start.length, 1, 'et tout le monde part');
+  env.end();
+});
+await test('messages rapides : seul le numéro voyage, borné ; pas plus d\'un par joueur toutes les 0,9 s', async () => {
+  const env = lan(); const [a, b] = [await env.add('Ana', 'a'), await env.add('Ben', 'b')];
+  await env.open();
+  const got = []; b.on('emote', (id, i) => got.push([id, i]));
+  assert.equal(a.emote(1), true); assert.equal(a.emote(2), false, 'trop tôt');
+  env.clock.t += 1000; assert.equal(a.emote(EMOTES.length), false, 'hors liste'); assert.equal(a.emote(3), true);
+  b._onMessage('a', 'ctl', { k: 'emote', i: 2 });                         // un client modifié qui insiste : ignoré (même instant)
+  b._onMessage('a', 'ctl', { k: 'emote', i: 99 });
+  assert.deepEqual(got, [['a', 1], ['a', 3]]);
+  env.end();
+});
+test('écarts en direct : temps écoulé depuis le passage du premier au même endroit ; arrivés : différence exacte ; un recul ne réécrit pas le passé', () => {
+  const g = new GapTracker();
+  for (let t = 0; t <= 10000; t += 250) { g.note('a', t / 20000, t); g.note('b', Math.max(0, (t - 2000) / 20000), t); }
+  assert.ok(Math.abs(g.gap('a', 0.4, 10000) - 2) < 0.01, 'b est 2 s derrière a');
+  g.note('a', 0.1, 10250);                                                // retour au checkpoint de a
+  assert.ok(Math.abs(g.timeAt('a', 0.3) - 6000) < 1);
+  assert.equal(g.gap('b', 0.6, 10000), null, 'pas encore passé là');
+  const order = [{ id: 'a', prog: 0.5, finished: null }, { id: 'b', prog: 0.4, finished: null }];
+  assert.deepEqual(leaderGaps(order, g, 10000).map((x) => Math.round(x * 10) / 10), [0, 2]);
+  assert.deepEqual(leaderGaps([{ id: 'x', finished: 6000 }, { id: 'y', finished: 6240 }, { id: 'z', prog: 0.2, finished: null }], g, 0), [0, 2, null]);
+  assert.equal(fmtGap(1.84), '+1,8 s'); assert.equal(fmtGap(1.84, '.'), '+1.8 s'); assert.equal(fmtGap(75.25), '+1:15,3'); assert.equal(fmtGap(null), '');
 });
 
 await finish('Tous les tests du multijoueur « manche » passent.');

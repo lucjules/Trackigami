@@ -1,5 +1,10 @@
 # Analyse complète du multijoueur (version 0.31.4)
 
+> **Suite donnée en 0.32.0** (voir le [CHANGELOG](../CHANGELOG.md)) : pages « Jouer en ligne » et salon en trois colonnes, défaut 2.2 corrigé, bots, partie rapide,
+> réglages de partie (places, salle fermée, délai de fin de manche), passer la main, exclure, messages rapides et journal, écarts en secondes, podium, bandeau
+> « Revenir à la salle », corrections des salons publics (2.8). Restent ouverts : mesure réelle (étape 0), spectateur, vote du circuit, QR code, invitation d'amis,
+> nouveaux modes, progression multijoueur, découpe de `room.js`.
+
 Objectif de cette analyse : faire du multijoueur une **vraie page** du jeu, plus complète, plus agréable et plus fiable. Elle dit ce qui existe, ce qui est solide, ce qui ne l'est pas, puis propose un plan par étapes.
 
 **Comment lire les affirmations.** Tout ce qui est écrit ici vient de la lecture du code et des documents du dépôt. Trois suites de tests réseau ont été lancées et passent (`test-net`, `test-manche`, `test-identite-salle`). Les tests en navigateur (Chromium) n'ont pas été lancés. Aucun essai sur de vraies machines n'a été fait. Quand un défaut est relevé à la lecture mais pas reproduit, c'est écrit.

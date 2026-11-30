@@ -8,6 +8,12 @@ import { PIECES, tileCenter } from '../pieces.js';
 import { PRIO } from '../hudMessages.js';
 import { DEFAULT_LOADOUT } from '../cosmetics.js';
 import { softCollide, presentState, PROTECT_S } from '../net/collide.js';
+import * as THREE from '../vendor/three.module.min.js';
+import { ProgressTracker, gridSpawn } from '../net/progress.js';
+import { botsOnGrid, botLabel } from '../net/bots.js';
+import { GhostRunner, newGhostPose } from '../replay.js';
+import { createCar } from '../carModel.js';
+import { makeNameLabel } from '../remoteCar.js';
 
 const LATE_MS = 1000, LATE_COUNTDOWN_MS = 3000;     // TECH-089 (d) : moins de 1 s avant le départ prévu quand la course est prête : décompte complet de 3 s
 const GONE_MS = 1000;        // après le retrait de sa voiture (retour au salon), les paquets d'avant d'un joueur sont ignorés pendant 1 s (ceux qui étaient en route)
@@ -33,6 +39,56 @@ export const netMethods = {
     room.on('left', this._onLeft);
     room.on('members', this._onMembers);
     for (const m of room.list) if (!m.self) this._addRemote(m.id);
+    this._setupBots();
+  },
+
+  // ---- Bots (0.32.0, net/bots.js) -------------------------------------------------------------------------------------------
+  // Chaque bot de la grille est une seconde simulation déterministe (le pilote automatique, à son rythme), partie de SA place sur la grille au même « GO » que
+  // tout le monde : chaque joueur voit donc le même bot au même endroit. Son horloge (botTick) avance à chaque pas de course, arrivée du joueur comprise.
+  _setupBots() {
+    this.bots = [];
+    this.botTick = 0;
+    const cup = this.cup, path = this.track && this.track.path;
+    if (!cup || !Array.isArray(cup.bots) || !cup.bots.length || !path || !Array.isArray(cup.roster)) return;
+    for (const b of botsOnGrid(cup.roster, cup.bots, this.multi.trackId)) {
+      const runner = new GhostRunner(this.track, { bot: true, latK: 0.8, pace: b.pace, spawnAt: (lg) => gridSpawn(lg.spawnPoint(), b.slot, cup.count) });
+      const car = createCar(b.color);
+      const label = makeNameLabel(botLabel(b.name));
+      if (label) car.group.add(label);
+      this.app.scene.add(car.group);
+      this.bots.push({ ...b, runner, car, label, q: new THREE.Quaternion(), pq: new THREE.Quaternion(), pose: newGhostPose(), pose0: newGhostPose(), tracker: new ProgressTracker(path), prog: 0, reported: false, doneAt: null, lastSteps: null });
+    }
+  },
+
+  // Une image : chaque bot à son pas de course (botTick), interpolé comme les fantômes ; à l'arrivée, son temps est noté dans la salle (le même chez tous).
+  _renderBots(alpha, dt = 0) {
+    if (!this.bots || !this.bots.length) return;
+    const k = this.botTick, now = performance.now();
+    for (const b of this.bots) {
+      const p = b.runner.poseAt(k, b.pose);
+      if (b.runner.done && !b.reported) {
+        b.reported = true; b.doneAt = now;
+        if (b.runner.logic.finished && this.multi && !this.multi.room.closed) this.multi.room.botFinish(b.id, b.runner.logic.steps);
+      }
+      b.prog = b.runner.done ? (b.runner.logic.finished ? 1 : b.prog) : (b.tracker.update(b.runner.phys.pos, b.tracker.lapRange(b.runner.logic.lap, b.runner.logic.laps)) || 0);
+      const g = b.car.group;
+      // Arrivé : la voiture reste visible un instant sur la ligne, puis s'efface (comme une voiture rentrée au stand).
+      g.visible = !(b.doneAt != null && now - b.doneAt > 1500);
+      if (!g.visible) continue;
+      this._ghostQuat(p, b.q);
+      this._ghostQuat(b.runner.poseAt(Math.max(0, k - 1), b.pose0), b.pq);
+      const a = this.state === 'countdown' ? 1 : alpha;
+      g.position.set(p.prev.x + (p.pos.x - p.prev.x) * a, p.prev.y + (p.pos.y - p.prev.y) * a, p.prev.z + (p.pos.z - p.prev.z) * a);
+      g.quaternion.slerpQuaternions(b.pq, b.q, a);
+      this._ghostVehicle(b.car, p.vehicle, Math.abs(k - (b.lastSteps ?? k)) > 2);
+      b.lastSteps = k;
+      b.car.update(dt, now / 1000);
+    }
+  },
+
+  _disposeBots() {
+    for (const b of this.bots || []) { if (b.label) { b.label.userData.map.dispose(); b.label.removeFromParent(); } b.car.dispose(); }
+    this.bots = [];
   },
 
   // Voiture d'un membre de la salle (null : inconnu, soi-même, autre version).
@@ -94,6 +150,7 @@ export const netMethods = {
     if (room && this._onSnap) { room.off('snapshot', this._onSnap); room.off('left', this._onLeft); room.off('members', this._onMembers); }
     for (const rc of this.remote ? this.remote.values() : []) rc.dispose();
     if (this.remote) this.remote.clear();
+    this._disposeBots();
   },
 
   // État de la voiture locale, envoyé aux autres (20 fois par seconde, et à chaque téléportation / arrivée).
@@ -149,7 +206,11 @@ export const netMethods = {
   },
 
   // Avancement d'un autre joueur d'après son dernier paquet.
-  progOf(id) { const rc = this.remote.get(id); return rc ? rc.prog : 0; },
+  progOf(id) {
+    const b = this.bots && this.bots.find((x) => x.id === id);
+    if (b) return b.prog;
+    const rc = this.remote.get(id); return rc ? rc.prog : 0;
+  },
 
   // Collisions douces (manche avec l'option « collisions ») : la voiture est repoussée par celles qu'elle chevauche. Ni en boucle (ruban), ni juste après un retour au
   // checkpoint, ni contre une voiture arrivée ou qui vient de réapparaître.
