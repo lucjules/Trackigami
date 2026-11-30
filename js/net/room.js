@@ -34,7 +34,7 @@ import { PHYS_VER, NET_VER } from '../version.js';
 import { sanitizeRules, isDefaultRules } from '../rules.js';
 import { MAX_RUN_STEPS, MAX_TRACK_CODE_CHARS } from '../constants.js';
 import { RESUME_MS, RETRY_MS } from './resume.js';
-import { isBotId, botLabel, MAX_BOTS, BOT_LEVEL_CHOICES } from './bots.js';
+import { isBotId, botLabel, cleanBots, MAX_BOTS, BOT_LEVEL_CHOICES } from './bots.js';
 import { createIdentity, importIdentity, exportIdentity, proofText, descText, iceText, prove, checkProof, newNonce, COMMIT_RE, NONCE_RE, identityAvailable } from './identity.js';
 
 const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';     // sans 0 / O / 1 / I : pas de confusion à la dictée
@@ -76,6 +76,9 @@ export const MODES = ['race', 'cup', 'free'];
 // Messages rapides (0.32.0) : seul leur NUMÉRO voyage (chacun les lit dans sa langue, personne ne peut écrire autre chose). Pas plus d'un par EMOTE_GAP_MS et par joueur.
 export const EMOTES = ['👋 Salut !', '👍 GG !', '🔁 Encore une !', '⏳ Attendez-moi', '🔥 Belle course !', '😅 Oups…', '😂', '🏁 C’est parti !'];
 const EMOTE_GAP_MS = 900;
+// Course suivante (0.32.0) : après une « Course », l'hôte propose jusqu'à 3 circuits ; chacun vote (présence : vote) ; le plus demandé part au bout de VOTE_MS.
+export const VOTE_MS = 25000;
+const MAX_PROPOSED = 3;
 export const capOf = (max) => Math.max(2, Math.min(MAX_PLAYERS, (max | 0) || MAX_PLAYERS));
 export function normalizeCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 export function newRoomCode(random = (n) => crypto.getRandomValues(new Uint8Array(n))) {
@@ -118,7 +121,8 @@ export class Room extends Emitter {
     this.meta = { name: String(name).slice(0, 20), host: false, ready: false, racing: false, v: PHYS_VER, net: NET_VER, t: Date.now(), car: cleanCarMeta(car), want: null, c: null, max: MAX_PLAYERS, lock: false };
     // Réglages de la salle (0.32.0) : places (2 à 8) et salle fermée aux arrivants. Choisis par l'hôte, envoyés à chacun (cfg) et annoncés dans sa présence : un arrivant
     // est refusé dès l'entrée, avec un message clair, et les membres ne relient personne de plus.
-    this.cfg = { max: MAX_PLAYERS, locked: false };
+    // pub : la salle est publique (fiche dans l'annuaire des salons publics) ; connu de tous les membres, pour qu'un nouvel hôte continue de l'annoncer.
+    this.cfg = { max: MAX_PLAYERS, locked: false, pub: false };
     this._banned = new Set();           // joueurs exclus par l'hôte : plus jamais reliés dans cette salle
     this._emoteAt = new Map();          // id → heure du dernier message rapide reçu
     // Circuits où les bots courent (ils suivent la ligne centrale : circuits intégrés seulement). L'application peut le préciser.
@@ -133,6 +137,8 @@ export class Room extends Emitter {
     this._asm = new Map();              // assemblage des morceaux de code en cours
     this.state = 'lobby';               // lobby | racing (propre à chaque joueur : la boucle de jeu est asynchrone)
     this.results = new Map();           // id → { best, last, n } : meilleur temps, dernier temps, nombre d'essais (en pas de 1/120 s)
+    this.botResults = new Map();        // course libre (0.32.0) : id du bot → { name, best } (calculé par chacun, jamais envoyé)
+    this.proposal = null;               // course suivante (0.32.0) : { e, tracks: [{ id, name, sig }], until }
     this.seq = 0;
     this.buffers = new Map();           // id → SnapshotBuffer (rempli par setBufferFactory : la voiture distante)
     this.bufferFactory = null;
@@ -573,7 +579,7 @@ export class Room extends Emitter {
     this._refused.delete(id);
     const back = prev && prev.link === 'away';                     // retour d'un joueur coupé : sa liaison est à refaire
     if (back) this.mesh.removePeer(id);
-    const m = { id, name: String(meta.name || '?').slice(0, 20), host: !!meta.host, ready: !!meta.ready, car: cleanCarMeta(meta.car), want: meta.want === 'rematch' ? 'rematch' : null, mode: MODES.includes(meta.mode) ? meta.mode : null, bots: Math.max(0, Math.min(MAX_BOTS, meta.bots | 0)), botLevel: BOT_LEVEL_CHOICES.includes(meta.botLevel) ? meta.botLevel : null, racing: !!meta.racing, v: meta.v, net: meta.net, t: meta.t || 0, link: prev && !back ? prev.link : 'connecting', rtt: prev ? prev.rtt : 0, everOpen: !!(prev && prev.everOpen),
+    const m = { id, name: String(meta.name || '?').slice(0, 20), host: !!meta.host, ready: !!meta.ready, car: cleanCarMeta(meta.car), want: meta.want === 'rematch' ? 'rematch' : null, mode: MODES.includes(meta.mode) ? meta.mode : null, bots: Math.max(0, Math.min(MAX_BOTS, meta.bots | 0)), botLevel: BOT_LEVEL_CHOICES.includes(meta.botLevel) ? meta.botLevel : null, vote: typeof meta.vote === 'string' ? meta.vote.slice(0, 60) : null, racing: !!meta.racing, v: meta.v, net: meta.net, t: meta.t || 0, link: prev && !back ? prev.link : 'connecting', rtt: prev ? prev.rtt : 0, everOpen: !!(prev && prev.everOpen),
       listed: true, heardAt: prev ? prev.heardAt : 0, unanswered: prev ? prev.unanswered : 0, outbox: prev ? prev.outbox : [], sentLog: prev ? prev.sentLog : [],
       commit: prev ? prev.commit : null, nonce: prev && !back ? prev.nonce : null, inbox: prev && !back ? prev.inbox : [], provingSince: prev ? prev.provingSince : 0,
       downAt: prev ? prev.downAt : null, proofFails: prev ? prev.proofFails || 0 : 0, returning: !!(prev && (back || prev.returning)), awaySince: prev ? prev.awaySince : undefined };
@@ -628,7 +634,7 @@ export class Room extends Emitter {
       // Mon arrivée de la manche, annoncée pendant une coupure : renvoyée à l'hôte (il l'ignore s'il l'a déjà).
       if (id === this.hostId) this._resendFinish(id);
       if (this.isHost && this.rules) this.mesh.sendCtl({ k: 'rules', r: this.rules }, id);        // les règles d'abord : elles s'appliquent au circuit qui suit
-      if (this.isHost) this.mesh.sendCtl({ k: 'cfg', max: this.cfg.max, lock: this.cfg.locked }, id);
+      if (this.isHost) this.mesh.sendCtl({ k: 'cfg', max: this.cfg.max, lock: this.cfg.locked, pub: this.cfg.pub }, id);
       if (this.isHost && this.cup && !this.cup.finished) this._sendCup(id);       // en championnat, un arrivant reçoit le championnat, pas le circuit seul
       else if (this.isHost) {
         if (this.track) this._sendTrack(id);
@@ -657,7 +663,9 @@ export class Room extends Emitter {
   // ---- Réglages et outils de l'hôte (0.32.0) ---------------------------------------------------------------------------
   get capacity() { return capOf(this.cfg.max); }
   get locked() { return !!this.cfg.locked; }
-  _cleanCfg(d) { return { max: capOf(d && d.max), locked: !!(d && (d.lock === true || d.locked === true)) }; }
+  _cleanCfg(d) { return { max: capOf(d && d.max), locked: !!(d && (d.lock === true || d.locked === true)), pub: !!(d && d.pub === true) }; }
+  get pub() { return !!this.cfg.pub; }
+  set pub(v) { this.setConfig({ pub: !!v }); }
   _applyCfg(d) {
     this.cfg = this._cleanCfg(d);
     this.emit('cfg');
@@ -665,12 +673,12 @@ export class Room extends Emitter {
     this._readmit();
   }
   // L'hôte règle les places (2 à 8) et ferme (ou rouvre) la salle aux arrivants. Les joueurs déjà là ne sont jamais renvoyés.
-  setConfig({ max = this.cfg.max, locked = this.cfg.locked } = {}) {
+  setConfig({ max = this.cfg.max, locked = this.cfg.locked, pub = this.cfg.pub } = {}) {
     if (!this.isHost) return false;
-    const c = this._cleanCfg({ max, locked });
+    const c = this._cleanCfg({ max, locked, pub });
     this.meta.max = c.max; this.meta.lock = c.locked;
     try { this.signaling.track(this.meta); } catch { /* fermé */ }
-    this.mesh.sendCtl({ k: 'cfg', max: c.max, lock: c.locked });
+    this.mesh.sendCtl({ k: 'cfg', max: c.max, lock: c.locked, pub: c.pub });
     this._applyCfg(c);
     return true;
   }
@@ -780,7 +788,16 @@ export class Room extends Emitter {
         this._see(e);
         if (!(e > this.epoch)) break;                               // déjà vu (ou plus ancien) : on ne relance pas
         this.track = trackOf(data.trackId, data.name || (this.track && this.track.name), data.sig);
-        this._begin(e, this.track, Math.max(500, Math.min(15000, +data.startIn || START_DELAY_MS)) - (m ? m.rtt / 2 : 0));
+        this._begin(e, this.track, Math.max(500, Math.min(15000, +data.startIn || START_DELAY_MS)) - (m ? m.rtt / 2 : 0), cleanBots(data.bots));
+        break;
+      }
+      case 'propose': {
+        // Circuits proposés pour la course suivante : seulement de l'hôte, pour la course qui vient de finir (même époque).
+        if (from !== this.hostId || !this._sameEpoch(data) || !Array.isArray(data.tracks)) break;
+        const tracks = data.tracks.filter((t) => t && typeof t.id === 'string' && /^(b-|c:)/.test(t.id)).slice(0, MAX_PROPOSED).map((t) => trackOf(t.id, t.name, t.sig));
+        if (!tracks.length) break;
+        this.proposal = { e: this.epoch, tracks, until: this.now() + Math.max(5000, Math.min(VOTE_MS, +data.in || VOTE_MS)) };
+        this.emit('proposal');
         break;
       }
       case 'cup': this._onCup(from, data); if (from === this.hostId) this._inherited(); break;
@@ -876,12 +893,55 @@ export class Room extends Emitter {
     });
   }
 
-  start() {
+  // bots (0.32.0) : en course libre, des fantômes du pilote automatique à battre (chacun les calcule, net/bots.js) ; leur temps s'affiche au tableau.
+  start(bots = []) {
     if (!this.isHost || !this.track) return false;
     if (this.cup) this.stopCup();       // un départ libre met fin au championnat
-    const e = this._newEpoch();
-    this.mesh.sendCtl({ k: 'start', e, trackId: this.track.id, name: this.track.name, sig: this.track.sig, startIn: START_DELAY_MS });
-    this._begin(e, this.track, START_DELAY_MS);
+    const e = this._newEpoch(), b = this.botTrackOk(this.track.id) ? cleanBots(bots) : [];
+    this.mesh.sendCtl({ k: 'start', e, trackId: this.track.id, name: this.track.name, sig: this.track.sig, startIn: START_DELAY_MS, bots: b });
+    this._begin(e, this.track, START_DELAY_MS, b);
+    return true;
+  }
+
+  // ---- Course suivante (0.32.0) ---------------------------------------------------------------------------------------
+  // L'hôte propose des circuits (intégrés ou de la communauté) pour enchaîner ; chacun vote par sa présence ; l'interface de l'hôte lance le plus demandé.
+  proposeNext(tracks) {
+    if (!this.isHost || !Array.isArray(tracks)) return false;
+    const list = tracks.filter((t) => t && typeof t.id === 'string' && /^(b-|c:)/.test(t.id)).slice(0, MAX_PROPOSED).map((t) => trackOf(t.id, t.name, t.sig));
+    if (!list.length) return false;
+    this.proposal = { e: this.epoch, tracks: list, until: this.now() + VOTE_MS };
+    this.mesh.sendCtl({ k: 'propose', e: this.epoch, tracks: list, in: VOTE_MS });
+    this.emit('proposal');
+    return true;
+  }
+  setVote(id) {
+    const ok = this.proposal && this.proposal.tracks.some((t) => t.id === id);
+    this.meta.vote = ok ? id : null;
+    try { this.signaling.track(this.meta); } catch { /* fermé */ }
+    this.emit('members');
+  }
+  // Votes de la course suivante : Map id du circuit → nombre (moi et les joueurs reliés).
+  voteCounts() {
+    const out = new Map((this.proposal ? this.proposal.tracks : []).map((t) => [t.id, 0]));
+    for (const m of this.list) if ((m.self || m.link === 'open') && out.has(m.vote)) out.set(m.vote, out.get(m.vote) + 1);
+    return out;
+  }
+  // Le circuit le plus demandé (à égalité : l'ordre de la proposition) ; null sans aucun vote.
+  voteWinner() {
+    let best = null, n = 0;
+    for (const [id, k] of this.voteCounts()) if (k > n) { best = id; n = k; }
+    return best ? this.proposal.tracks.find((t) => t.id === best) : null;
+  }
+
+  // Temps des bots d'une course libre (0.32.0) : chacun les calcule (les mêmes chez tous) ; ils s'affichent au tableau, jamais envoyés.
+  noteBotResult(id, name, steps) {
+    const l = this.launch;
+    steps = +steps | 0;
+    if (!l || l.kind !== 'free' || !(l.bots || []).some((b) => b.id === id) || !(steps > 0 && steps <= MAX_RUN_STEPS)) return false;
+    const r = this.botResults.get(id);
+    if (r && r.best <= steps) return false;
+    this.botResults.set(id, { name: String(name || 'Bot').slice(0, 20), best: steps });
+    this.emit('results');
     return true;
   }
 
@@ -1024,29 +1084,31 @@ export class Room extends Emitter {
 
   // Course libre : je pars sur le lancement e. Un lancement nouveau remet le tableau à zéro (les temps d'un autre circuit ne se comparent pas) ; rejoindre
   // le même (retour du salon) garde le tableau.
-  _begin(e, track, inMs) {
-    if (e !== this.epoch) {
+  _begin(e, track, inMs, bots = null) {
+    if (e !== this.epoch || !this.launch || this.launch.e !== e) {
       const f = this._future && this._future.get(e);
       this.results = f && f.t === track.id ? f.results : new Map();                     // les temps déjà reçus pour ce lancement (arrivant : TECH-042)
+      this.botResults = new Map();
       for (const m of this.members.values()) { m.outbox = []; m.sentLog = []; }       // (les arrivées d'avant ne sont plus à renvoyer)
     }
     if (this._future) for (const k of [...this._future.keys()]) if (k <= e) this._future.delete(k);
     this.epoch = e; this._see(e);
     this._pendingFinish = null;
-    this.launch = { e, kind: 'free', track };
-    this.state = 'racing';
-    this.meta.racing = true; this.meta.ready = false; this.meta.want = null; this.signaling.track(this.meta);
-    this.emit('start', { trackId: track.id, track, startLocal: this.now() + inMs, e });
+    const keep = this.launch && this.launch.e === e ? this.launch.bots : [];
+    this.launch = { e, kind: 'free', track, bots: bots && bots.length ? bots : keep || [] };
+    this.state = 'racing'; this.proposal = null;
+    this.meta.racing = true; this.meta.ready = false; this.meta.want = null; this.meta.vote = null; this.signaling.track(this.meta);
+    this.emit('start', { trackId: track.id, track, startLocal: this.now() + inMs, e, bots: this.launch.bots });
     if (this.isHost) this._sendLive();
   }
 
   // Ma course libre réellement en cours (hôte) : { e, track } tant que je la cours ; null au salon, en championnat, ou sans lancement libre.
-  get freeLive() { return this.isHost && this.state === 'racing' && !this.cupActive && this.launch && this.launch.kind === 'free' ? { e: this.launch.e, track: this.launch.track } : null; }
+  get freeLive() { return this.isHost && this.state === 'racing' && !this.cupActive && this.launch && this.launch.kind === 'free' ? { e: this.launch.e, track: this.launch.track, bots: this.launch.bots || [] } : null; }
 
   _sendLive(to = null) {
     if (!this.isHost) return;
     const l = this.freeLive;
-    this.mesh.sendCtl(l ? { k: 'live', e: l.e, on: true, trackId: l.track.id, name: l.track.name, sig: l.track.sig } : { k: 'live', e: this.epoch, on: false }, to);
+    this.mesh.sendCtl(l ? { k: 'live', e: l.e, on: true, trackId: l.track.id, name: l.track.name, sig: l.track.sig, bots: l.bots } : { k: 'live', e: this.epoch, on: false }, to);
   }
 
   // L'hôte annonce sa course libre en cours (ou sa fin). Un joueur qui ne l'a jamais courue (arrivant, ou coupé pendant le départ) la rejoint, à son rythme ;
@@ -1056,10 +1118,10 @@ export class Room extends Emitter {
     const e = d.e | 0;
     this._see(e);
     if (e < this.epoch) return;
-    this.hostLive = d.on && typeof d.trackId === 'string' ? { e, track: trackOf(d.trackId, d.name, d.sig) } : null;
+    this.hostLive = d.on && typeof d.trackId === 'string' ? { e, track: trackOf(d.trackId, d.name, d.sig), bots: cleanBots(d.bots) } : null;
     if (this.hostLive && e > this.epoch && !this.cupActive && (this.state === 'lobby' || (this.launch && this.launch.kind === 'free'))) {
       this.track = this.hostLive.track;
-      this._begin(e, this.track, LATE_START_MS);
+      this._begin(e, this.track, LATE_START_MS, this.hostLive.bots);
     }
     this.emit('members');
   }
@@ -1069,7 +1131,7 @@ export class Room extends Emitter {
     const l = this.hostLive;
     if (!l || this.cupActive || this.state === 'racing' || l.e < this.epoch) return false;
     this.track = l.track;
-    this._begin(l.e, l.track, LATE_START_MS);
+    this._begin(l.e, l.track, LATE_START_MS, l.bots);
     return true;
   }
 
@@ -1216,8 +1278,8 @@ export class Room extends Emitter {
     this.cupState = { phase: 'racing', n, roster, finishes: new Map(), t0: this.now() + inMs, firstAt: null, until: 0 };
     const slot = roster.indexOf(this.selfId);
     if (slot < 0) { this.emit('cupwait', { n, total: cup.total }); this.emit('members'); return; }         // arrivé trop tard pour cette manche : il part à la suivante
-    this.state = 'racing';
-    this.meta.racing = true; this.meta.ready = false; this.meta.want = null; this.signaling.track(this.meta);
+    this.state = 'racing'; this.proposal = null;
+    this.meta.racing = true; this.meta.ready = false; this.meta.want = null; this.meta.vote = null; this.signaling.track(this.meta);
     this.emit('start', {
       trackId: track.id, track: this.track, startLocal: this.now() + inMs, e: this.epoch,
       cup: { n, total: cup.total, slot, count: roster.length, roster, collisions: cup.collisions, bots: cup.bots },
@@ -1433,6 +1495,7 @@ export class Room extends Emitter {
   // Classement par meilleur temps, puis ceux qui n'ont pas encore fini. Provisoire : chaque temps est annoncé par son joueur.
   ranking() {
     const rows = this.list.map((m) => { const r = this.results.get(m.id); return { id: m.id, name: m.name, self: !!m.self, best: r ? r.best : null, last: r ? r.last : null, n: r ? r.n : 0 }; });
+    for (const [id, r] of this.botResults || []) rows.push({ id, name: botLabel(r.name), self: false, bot: true, best: r.best, last: r.best, n: 0 });
     return rows.sort((a, b) => (a.best == null) - (b.best == null) || (a.best ?? 0) - (b.best ?? 0));
   }
 

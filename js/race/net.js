@@ -7,7 +7,7 @@ import { checkpointProgress, legFraction } from '../net/progress.js';
 import { PIECES, tileCenter } from '../pieces.js';
 import { PRIO } from '../hudMessages.js';
 import { DEFAULT_LOADOUT } from '../cosmetics.js';
-import { softCollide, presentState, PROTECT_S } from '../net/collide.js';
+import { softCollide, presentState, PROTECT_S, yawKick } from '../net/collide.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { ProgressTracker, gridSpawn } from '../net/progress.js';
 import { botsOnGrid, botLabel } from '../net/bots.js';
@@ -45,14 +45,18 @@ export const netMethods = {
   // ---- Bots (0.32.0, net/bots.js) -------------------------------------------------------------------------------------------
   // Chaque bot de la grille est une seconde simulation déterministe (le pilote automatique, à son rythme), partie de SA place sur la grille au même « GO » que
   // tout le monde : chaque joueur voit donc le même bot au même endroit. Son horloge (botTick) avance à chaque pas de course, arrivée du joueur comprise.
+  // Course libre (0.32.0) : les bots sont des FANTÔMES à battre, partis du départ à chaque essai (comme le fantôme de médaille), qui suivent le chrono du joueur ; leur
+  // temps est calculé d'avance, un peu à chaque image (_aheadBots), et s'affiche au tableau de la salle.
   _setupBots() {
     this.bots = [];
     this.botTick = 0;
     const cup = this.cup, path = this.track && this.track.path;
-    if (!cup || !Array.isArray(cup.bots) || !cup.bots.length || !path || !Array.isArray(cup.roster)) return;
-    for (const b of botsOnGrid(cup.roster, cup.bots, this.multi.trackId)) {
-      const runner = new GhostRunner(this.track, { bot: true, latK: 0.8, pace: b.pace, spawnAt: (lg) => gridSpawn(lg.spawnPoint(), b.slot, cup.count) });
-      const car = createCar(b.color);
+    const list = cup ? cup.bots : this.multi.bots;
+    if (!Array.isArray(list) || !list.length || !path) return;
+    if (cup && !Array.isArray(cup.roster)) return;
+    for (const b of botsOnGrid(cup ? cup.roster : list.map((x) => x.id), list, this.multi.trackId)) {
+      const runner = new GhostRunner(this.track, { bot: true, latK: 0.8, pace: b.pace, ...(cup ? { spawnAt: (lg) => gridSpawn(lg.spawnPoint(), b.slot, cup.count) } : {}) });
+      const car = cup ? createCar(b.color) : createCar(null, { ghost: true, ghostColor: b.color });
       const label = makeNameLabel(botLabel(b.name));
       if (label) car.group.add(label);
       this.app.scene.add(car.group);
@@ -61,25 +65,45 @@ export const netMethods = {
   },
 
   // Une image : chaque bot à son pas de course (botTick), interpolé comme les fantômes ; à l'arrivée, son temps est noté dans la salle (le même chez tous).
+  // Course libre : temps des bots calculés d'avance, 150 pas par image au plus pour tous, 60 par bot (l'historique du fantôme garde ce qui est déjà calculé : l'affichage
+  // relit le passé, il ne recalcule rien).
+  _aheadBots() {
+    let budget = 150;
+    for (const b of this.bots) {
+      if (b.reported || budget <= 0) continue;
+      const n = Math.min(budget, 60);
+      budget -= n;
+      b.runner.seek(b.runner.k + n);
+      if (b.runner.done) {
+        b.reported = true;
+        if (b.runner.logic.finished && this.multi && !this.multi.room.closed) this.multi.room.noteBotResult(b.id, b.name, b.runner.logic.steps);
+      }
+    }
+  },
+
   _renderBots(alpha, dt = 0) {
     if (!this.bots || !this.bots.length) return;
-    const k = this.botTick, now = performance.now();
+    const free = !this.cup;
+    if (free) this._aheadBots();
+    const k = free ? (this.state === 'countdown' ? 0 : this.logic.steps) : this.botTick, now = performance.now();
     for (const b of this.bots) {
       const p = b.runner.poseAt(k, b.pose);
-      if (b.runner.done && !b.reported) {
+      if (!free && b.runner.done && !b.reported) {
         b.reported = true; b.doneAt = now;
         if (b.runner.logic.finished && this.multi && !this.multi.room.closed) this.multi.room.botFinish(b.id, b.runner.logic.steps);
       }
-      b.prog = b.runner.done ? (b.runner.logic.finished ? 1 : b.prog) : (b.tracker.update(b.runner.phys.pos, b.tracker.lapRange(b.runner.logic.lap, b.runner.logic.laps)) || 0);
+      if (!free) b.prog = b.runner.done ? (b.runner.logic.finished ? 1 : b.prog) : (b.tracker.update(b.runner.phys.pos, b.tracker.lapRange(b.runner.logic.lap, b.runner.logic.laps)) || 0);
       const g = b.car.group;
-      // Arrivé : la voiture reste visible un instant sur la ligne, puis s'efface (comme une voiture rentrée au stand).
-      g.visible = !(b.doneAt != null && now - b.doneAt > 1500);
+      // Arrivé : la voiture reste visible un instant sur la ligne, puis s'efface (comme une voiture rentrée au stand). Course libre : le fantôme s'efface à SON arrivée.
+      g.visible = free ? !p.done && this.app.settings.ghost !== false : !(b.doneAt != null && now - b.doneAt > 1500);
       if (!g.visible) continue;
       this._ghostQuat(p, b.q);
       this._ghostQuat(b.runner.poseAt(Math.max(0, k - 1), b.pose0), b.pq);
       const a = this.state === 'countdown' ? 1 : alpha;
       g.position.set(p.prev.x + (p.pos.x - p.prev.x) * a, p.prev.y + (p.pos.y - p.prev.y) * a, p.prev.z + (p.pos.z - p.prev.z) * a);
       g.quaternion.slerpQuaternions(b.pq, b.q, a);
+      // (0.33.0) bot percuté : recul visuel qui s'amortit en ~0,3 s (affichage seulement)
+      if (b.nudge) { const f = Math.exp(-(now - b.nudge.at) / 140); if (f < 0.02) b.nudge = null; else { g.position.x += b.nudge.x * f; g.position.z += b.nudge.z * f; } }
       this._ghostVehicle(b.car, p.vehicle, Math.abs(k - (b.lastSteps ?? k)) > 2);
       b.lastSteps = k;
       b.car.update(dt, now / 1000);
@@ -218,7 +242,7 @@ export const netMethods = {
   _collide(now = performance.now()) {
     const p = this.phys;
     const contacts = this._contacts || (this._contacts = new Map());      // contacts en cours (TECH-041 : une impulsion par contact, pas par pas)
-    if (p.mode === 'ribbon' || this.tick < this.protectUntil || !this.remote.size) { contacts.clear(); return; }
+    if (p.mode === 'ribbon' || this.tick < this.protectUntil || (!this.remote.size && !(this.bots && this.bots.length))) { contacts.clear(); return; }
     const others = [], room = this.multi.room;
     for (const [id, rc] of this.remote) {
       if (!this._remoteLive(id, rc, now) || !rc.trusted || rc.finished || now - rc.teleportedAtMs <= PROTECT_S * 1000) continue;
@@ -226,7 +250,44 @@ export const netMethods = {
       const m = room.members.get(id);
       others.push({ id, ...presentState(rc, rc.buffer.delay + (m && m.rtt ? m.rtt / 2000 : 0)) });
     }
-    softCollide(p, others, { memo: contacts });                         // (même sans voiture proche : les contacts finis sont oubliés)
+    // Bots (0.32.0) : de vraies voitures à heurter, mais FIXES (net/collide.js) : on rebondit sur eux, ils gardent leur trajectoire, la même chez tous. Leur état est
+    // celui du même pas de course que le nôtre (botTick) ; ni en boucle, ni arrivés.
+    for (const b of this.bots || []) {
+      if (b.runner.done) continue;
+      b.runner.seek(this.botTick);
+      const bp = b.runner.phys;
+      if (b.runner.k !== this.botTick || bp.mode === 'ribbon') continue;
+      others.push({ id: b.id, pos: bp.pos, vel: bp.vel, fwd: bp.fwd, fixed: true });
+    }
+    const out = this._colOut || (this._colOut = {});
+    softCollide(p, others, { memo: contacts, out });                    // (même sans voiture proche : les contacts finis sont oubliés)
+    // (0.33.0) Rotation d'un choc décentré (net/collide.js : yawKick) : le cap tourne, au sol et dans le sens normal de la gravité seulement (au plafond, le sens de
+    // rotation du cap est inversé : on ne s'y risque pas).
+    if (out.spin && p.grounded && (typeof p._upSign !== 'function' || p._upSign() > 0)) p.yaw += yawKick(out.spin);
+    if (out.fresh.length || out.scrape > 3) this._collideFx(out);
+  },
+
+  // (0.33.0) Ce qu'on ressent d'un choc entre voitures : bruit sourd, étincelles au point de contact, secousse de la caméra, vibration de la manette ; en se frottant,
+  // des étincelles et un crissement léger. Un bot percuté recule un instant à l'écran (sa trajectoire, elle, ne change pas : elle est la même chez tous).
+  _collideFx(out) {
+    const app = this.app;
+    if (!app || !app.audio || !app.particles || !app.input) return;
+    for (const f of out.fresh) {
+      const hit = f.impact;
+      if (hit < 1.2) continue;
+      app.audio.thud(Math.min(26, 5 + hit * 1.3));
+      app.input.rumble(Math.min(1, 0.15 + hit * 0.05), 0.35, 120);
+      app.particles.burst(f.x, f.y + 0.7, f.z, Math.min(18, 4 + Math.round(hit * 0.8)), 6 + Math.min(6, hit * 0.2), 0.35, 0.4, '#ffd27a', 12);
+      this.shake = Math.max(this.shake, Math.min(0.5, 0.06 + hit * 0.022));
+      if (f.fixed && this.bots) {
+        const b = this.bots.find((x) => x.id === f.id);
+        if (b) { const a = Math.min(0.6, 0.12 + hit * 0.02); b.nudge = { x: -f.nx * a, z: -f.nz * a, at: performance.now() }; }
+      }
+    }
+    if (out.scrape > 3 && (this._scrapeT = (this._scrapeT || 0) + 1) % 8 === 0) {
+      app.particles.burst(out.sx, out.sy + 0.6, out.sz, 3, 5, 0.25, 0.3, '#ffe9a8', 10);
+      app.audio.noise(0.07, 2400, Math.min(0.06, out.scrape * 0.003), 'bandpass');
+    }
   },
 
   // Fin de manche décidée par l'hôte (temps écoulé pour ceux qui n'ont pas fini) : la voiture est arrêtée, sans temps.

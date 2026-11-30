@@ -6,6 +6,34 @@ multijoueurs y sont liés. Une version qui change `PHYS_VER` impose de **redépl
 
 *Les nombres des sections anciennes (portées en cases, vitesses de saut…) sont ceux du monde de leur époque ; le monde est passé de cases de 24 m à 32 m en 0.9.11.*
 
+## Bêta 0.33.0 — chocs entre voitures refaits (forme réelle, rotation, frottement, frontaux qui rebondissent, son et étincelles) ; ce qui manquait à la fusion de la 0.32.0
+
+**`PHYS_VER` reste 39 (la physique d'une voiture seule n'a pas changé : records, replays et classements intacts), `NET_VER` passe à 7** : deux joueurs de versions différentes ne verraient pas le même choc, et les messages ci-dessous (`propose`, `pub` dans `cfg`, bots dans `start` et `live`) sont nouveaux. Aucune base, aucune fonction serveur touchées.
+
+**Note** : la PR #117 (0.32.0) a été fusionnée avant que son second commit soit poussé. Ce commit (collisions avec les bots, bots en course libre, courses enchaînées, salons publics en direct, départ automatique, victoires dans la salle, deux correctifs des tests navigateur) arrive avec cette version.
+
+### Chocs entre voitures (`js/net/collide.js`, option « collisions douces » des Courses et Championnats)
+
+- **Forme réelle** : chaque voiture est une **capsule orientée** de 4,6 × 2 m (un segment le long du nez épaissi de la demi-largeur), au lieu d'un disque de 2,3 m de diamètre. Avant, par l'arrière, deux voitures s'enfonçaient de ~2 m l'une dans l'autre avant de se toucher, et côte à côte elles se repoussaient à 30 cm d'écart (« pare-chocs invisible »). Le nez des autres vient de leur voiture affichée (`RemoteCar.fwd`), celui d'un bot de sa simulation. Une voiture d'orientation inconnue garde le disque d'avant.
+- **Rotation** : un choc **décentré** (un coin, un flanc) fait tourner la voiture touchée, dans le sens physique (moment du choc et du frottement au point de contact) ; un choc centré, non. Les pneus absorbant presque toute vitesse de rotation ajoutée, c'est le **cap** qui tourne (`yawKick` : au plus 0,05 rad par pas ; ~4 à 9° pour un vrai coup sur un coin) : un coup de volant à rattraper, jamais un tête-à-queue imposé (les murs, eux, ne font plus tourner la voiture depuis `PHYS_VER` 36). Au sol, gravité normale seulement.
+- **Frottement** carrosserie contre carrosserie (0,35 de l'appui) : deux voitures pressées l'une contre l'autre se freinent, la plus rapide ralentit, la plus lente est entraînée, sans jamais inverser la glissade.
+- **Frontaux** : plafonds relevés (Δv par pas 2,5 → 5 m/s, ≈ 61 g ; impulsion par contact 30 → 60 m/s) et normale d'un centre à l'autre quand les axes se croisent : un frontal à 2 × 45 m/s **rebondit** (± 15,5 m/s) ; avant, dès 2 × 30 m/s, les voitures se traversaient. Au-delà d'environ 2 × 50 m/s (2 × 180 km/h), elles se traversent encore en perdant l'essentiel de leur vitesse.
+- **Ce qu'on ressent** : bruit sourd à la force du choc, étincelles au point de contact, secousse de la caméra, vibration de la manette ; en se frottant, des étincelles et un crissement léger. Un bot percuté recule un instant à l'écran (sa trajectoire, la même chez tous, ne change pas).
+- Inchangé : chacun applique SA part du choc (la moitié ; tout le choc contre un bot), l'échange n'est pas doublé (rattrapage 40 → 30 m/s : 33,25 / 36,75), vitesses annoncées vérifiées, protection après un retour au checkpoint.
+- Mesuré dans le jeu (deux onglets) : par l'arrière à +15 m/s sur une voiture arrêtée, décalé de 0,9 m : bruit, 15 → 4,9 m/s, cap tourné de 4,5° ; sur un bot : bruit et recul du bot.
+
+### Multijoueur (le second commit de la 0.32.0)
+
+- **Bots**
+  - **Collisions avec les bots** (option « collisions douces ») : on rebondit sur eux. Un bot ne peut pas être poussé (il doit rester le même chez tous) : c'est une voiture FIXE pour `softCollide` (`o.fixed`), on prend tout le choc, pas la moitié ; lui garde sa trajectoire.
+  - **Bots en course libre** : des fantômes à battre, partis du départ à chaque essai ; leur temps est calculé d'avance (150 pas par image au plus) et s'affiche au tableau de la salle, le même chez tous (vérifié dans deux onglets). Coût : ~15 µs par pas et par bot (≈ 1 % de processeur pour 7 bots). Les 84 circuits intégrés, 6 bots chacun depuis toutes les places de la grille : tous arrivent.
+- **Courses enchaînées** (message `propose`, vote dans la présence) : à l'arrivée d'une Course, l'hôte propose la revanche et deux autres circuits ; chacun vote ; le plus demandé part au bout de 25 s (ou tout de suite : « Lancer maintenant »), mêmes bots, mêmes réglages.
+- **Départ automatique** (réglage de l'hôte) : dès que tout le monde est prêt, départ dans 3 s (annulé si quelqu'un ne l'est plus).
+- **Victoires et podiums dans la salle**, sur la carte de chaque joueur.
+- **Salons publics en direct** : la fiche suit la salle (départ et fin d'une course, manche, retour au salon, joueurs, réglages ; et toutes les 15 s) ; la liste le dit (« mis à jour en direct »). **Défauts corrigés** : un hôte qui partait ou passait la main faisait disparaître une salle publique de la liste (le choix « public » n'était connu que du créateur : il est maintenant dans `cfg`, le nouvel hôte continue de l'annoncer) ; une mise à jour pendant la publication partait sur un canal pas encore rejoint ; une « Course » était annoncée « championnat 1/1 ». La fiche porte le mode réel, les bots, « en course », la salle fermée et les places ; une nouvelle salle n'est jamais publique sans qu'on l'ait demandé.
+
+- Tests : `test-manche` (+7 sur les chocs : forme, segments, rattrapage et frontaux, rotation et coup de cap bornés, frottement, bot fixe, effets signalés une fois ; +4 du second commit) ; `test-net` (plafond par pas : 5 m/s).
+
 ## Bêta 0.32.0 — multijoueur refait : pages « Jouer en ligne » et salon, bots, partie rapide, réglages de partie, outils de l'hôte, messages rapides, écarts en direct
 
 **`PHYS_VER` reste 39, `NET_VER` passe à 6** (nouveaux messages et nouveaux champs du championnat : un joueur de la 0.31 est refusé à l'entrée avec « Version du jeu différente »). Aucune physique, aucun circuit, aucune base, aucune fonction serveur touchés. Analyse de départ : [docs/ANALYSE-MULTIJOUEUR.md](docs/ANALYSE-MULTIJOUEUR.md).

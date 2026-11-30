@@ -136,6 +136,14 @@ Les circuits sont tirés au sort **sans doublon et du plus facile au plus dur** 
   Ceux qui roulent encore s'arrêtent, sans temps. Résultats + classement général pendant 12 s, puis manche suivante ; après la dernière, podium et retour au salon.
 - **Pas de nouvel essai** en manche (`R` = retour au checkpoint, le chrono continue). Quitter la manche = quitter la salle (les autres continuent sans toi).
 - **Classement en direct** : chaque paquet d'état porte l'avancement (0 à 1) de la voiture sur la ligne centrale du circuit (`js/net/progress.js` ; sans ligne centrale : checkpoints franchis).
+- **Chocs entre voitures, 0.33.0** (`js/net/collide.js`, `NET_VER` 7) : chaque voiture est une **capsule orientée** de 4,6 × 2 m (segment de 2 × 1,3 m le long du nez, demi-largeur
+  1 m) ; le nez de l'autre vient de sa voiture affichée (`RemoteCar.fwd`), celui d'un bot de sa simulation ; sans orientation, le disque de 1,15 m d'avant. Un choc décentré fait
+  tourner la voiture : son moment au point de contact donne une rotation (au plus 0,5 rad/s par pas) que `yawKick` change en coup de **cap** (au plus 0,05 rad par pas, au sol,
+  gravité normale), parce que les pneus absorbent presque toute vitesse de rotation ajoutée ; un choc centré ne fait pas tourner. **Frottement** carrosserie contre carrosserie
+  (0,35 de l'appui). Plafonds : Δv par pas **5 m/s** (≈ 61 g), impulsion par contact **60 m/s** ; quand les axes se croisent (frontal profond), la normale va d'un centre à
+  l'autre : un frontal à 2 × 45 m/s rebondit (au-delà d'environ 2 × 50 m/s, les voitures se traversent encore en perdant l'essentiel de leur vitesse). Effets : bruit sourd,
+  étincelles, secousse, vibration ; étincelles et crissement en se frottant ; un bot percuté recule un instant à l'écran. Les paragraphes ci-dessous (0.16.17) décrivent le
+  calcul du choc, inchangé dans son principe ; leurs nombres de plafonds sont ceux d'avant 0.33.0.
 - **Collisions douces** (option) : `js/net/collide.js`. Chaque voiture est un disque de 1,15 m de rayon ; chaque joueur applique SA moitié du choc à SA voiture d'après la position affichée de l'autre
   (rien en looping, rien 2 s après un retour au checkpoint, rien contre une voiture arrivée, ni contre une voiture dont les paquets n'arrivent plus depuis 0,5 s, dont le lien n'est pas
   ouvert ou dont le joueur est revenu au salon). Pas de physique rejouable : aucun record n'en dépend. **Plafonds réels** (0.16.17, TECH-041) : la variation de vitesse due aux
@@ -311,15 +319,19 @@ Sur le vrai Realtime, deux à trois appareils sur des réseaux différents :
   joueurs, dans la limite des 8 places, et seulement si le circuit de la manche a une ligne centrale (`room.botTrackOk` : circuits intégrés). Chacun note l'arrivée d'un bot
   quand SA simulation la franchit (`room.botFinish`) ; la clôture de l'hôte (`rend`) fait foi, comme pour les joueurs. La manche attend les bots comme des joueurs présents.
 - L'hôte annonce dans sa présence le nombre et le niveau prévus (`bots`, `botLevel`) : affichage du salon des invités seulement.
-- Limites : un bot ne pousse personne et ne se fait pas pousser (il n'entre pas dans les collisions douces) ; pas de bots en course libre.
+- **Collisions** (option « collisions douces ») : un bot est une voiture FIXE pour `softCollide` (`o.fixed`, `js/net/collide.js`) : on rebondit dessus en prenant tout le
+  choc (pas la moitié), lui garde sa trajectoire. Le pousser le rendrait différent chez chacun. Son état est celui du même pas de course que le nôtre (`botTick`).
+- **Course libre** : la liste part avec `start` (et avec `live`, pour un arrivant) ; les bots sont des fantômes partis du départ à chaque essai, qui suivent le chrono du
+  joueur. Leur temps est calculé d'avance (150 pas par image au plus) et rangé au tableau de la salle (`noteBotResult`, `botResults`), jamais envoyé.
 
 ### Réglages de la salle et outils de l'hôte
 
 | Message | Envoyé par | Contenu | Reçu |
 | --- | --- | --- | --- |
-| `cfg` | hôte (à tous, et à chaque arrivant après sa preuve) | `max` (2 à 8 places), `lock` (salle fermée) | cru seulement de l'hôte ; les membres refusent tout arrivant au-delà (comme le 9e, TECH-086) |
+| `cfg` | hôte (à tous, et à chaque arrivant après sa preuve) | `max` (2 à 8 places), `lock` (salle fermée), `pub` (salle publique : un nouvel hôte continue de l'annoncer) | cru seulement de l'hôte ; les membres refusent tout arrivant au-delà (comme le 9e, TECH-086) |
 | `kick` | hôte | `id` | visé : il quitte la salle ; les autres le retirent et ne le relient plus jamais (`_banned`) |
 | `emote` | chacun | `i` (numéro dans `EMOTES`) | borné, un par joueur toutes les 0,9 s ; seul le numéro voyage |
+| `propose` | hôte, à l'arrivée d'une Course | `e`, `tracks` (3 au plus : `b-…` ou `c:…`), `in` (délai du vote) | seulement de l'hôte et pour la course qui vient de finir ; chacun vote par sa présence (`vote`) ; l'interface de l'hôte lance le plus demandé (`voteWinner`) |
 
 - `max` et `lock` sont aussi dans la **présence** de l'hôte : un arrivant est refusé dès `Room.join`, avec « Salle pleine (N joueurs). » ou « Salle fermée par l'hôte » (un
   onglet rechargé qui reprend sa place passe quand même). Ils suivent le rôle d'hôte (un nouvel hôte les republie).
