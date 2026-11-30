@@ -2139,6 +2139,7 @@ ol.pcard-list li { grid-template-columns: 3em minmax(0, 1fr) auto; }
 .mp-step b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .mp-step small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .mp-step i { display: block; width: 100%; border-radius: 8px 8px 0 0; background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.06)); }
+.mp-step.s1 { order: 2; } .mp-step.s2 { order: 1; } .mp-step.s3 { order: 3; }      /* (dans la page : 1er, 2e, 3e ; à l'écran : 2e, 1er, 3e) */
 .mp-step.s1 i { height: 64px; background: linear-gradient(180deg, rgba(255, 210, 62, 0.55), rgba(255, 210, 62, 0.12)); }
 .mp-step.s2 i { height: 46px; }
 .mp-step.s3 i { height: 32px; background: linear-gradient(180deg, rgba(217, 138, 74, 0.5), rgba(217, 138, 74, 0.1)); }
@@ -2150,3 +2151,15 @@ ol.pcard-list li { grid-template-columns: 3em minmax(0, 1fr) auto; }
 .mp-mid .mp-track select { flex: 1 1 160px; min-width: 0; max-width: 100%; }
 .mp-mid select { max-width: 100%; }
 .mp-lobby, .mp-hub, .mp-col { min-width: 0; }
+.mp-livedot::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--good); box-shadow: 0 0 6px var(--good); vertical-align: 1px; animation: mp-pulse 1.6s ease-in-out infinite; }
+@keyframes mp-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .mp-livedot::before { animation: none; } }
+.mp-nextvote { margin-top: 10px; }
+.mp-votes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
+.mp-vote { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.25); color: var(--text); font: inherit; cursor: pointer; text-align: center; min-width: 0; }
+.mp-vote b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+.mp-vote small { color: var(--muted); font-size: 11px; }
+.mp-vote i { font-style: normal; font-size: 12px; color: var(--amber); }
+.mp-vote.on { border-color: var(--cyan); background: rgba(95, 242, 255, 0.14); }
+.mp-vote-go { grid-column: 1 / -1; }
+.mp-tally { color: var(--amber); }

@@ -49,10 +49,12 @@ export class PublicDirectory extends Emitter {
   // Inscrit (ou met à jour) la fiche d'un salon.
   // Retrait pendant l'annonce (TECH-082 : jeton ou connexion encore en cours) : la jonction est abandonnée et sa connexion fermée ; si elle a quand
   // même abouti, elle est fermée dès son retour. Un retrait voulu n'est pas une erreur.
+  // (0.32.0) une mise à jour pendant la jonction n'est pas envoyée sur un canal pas encore rejoint : elle remplace la fiche que la jonction publiera.
   async announce(info) {
-    if (this.ann) { this.ann.track({ room: info }); return; }
+    if (this.ann) { if (this._annReady) this.ann.track({ room: info }); else this.ann.meta = { room: info }; return; }
     const sig = this.ann = this.makeSignaling({ selfId: this.selfId + 'a', observe: false });
-    try { await sig.join({ room: info }); } catch (e) {
+    this._annReady = false;
+    try { await sig.join({ room: info }); this._annReady = this.ann === sig; if (this._annReady && sig.meta && sig.meta.room !== info) sig.track(sig.meta); } catch (e) {
       try { sig.leave(); } catch { /* déjà fermée */ }
       if (this.ann !== sig) return;                     // retirée entre-temps : rien à signaler
       this.ann = null;
@@ -61,7 +63,7 @@ export class PublicDirectory extends Emitter {
     if (this.ann !== sig) { try { sig.leave(); } catch { /* déjà fermée */ } }
   }
 
-  retract() { if (this.ann) { const sig = this.ann; this.ann = null; try { sig.leave(); } catch { /* déjà fermé */ } } }
+  retract() { if (this.ann) { const sig = this.ann; this.ann = null; this._annReady = false; try { sig.leave(); } catch { /* déjà fermé */ } } }
 
   // Écoute la liste ; onChange(liste) à chaque évolution. Renvoie une fonction qui arrête l'écoute.
   async watch(onChange) {

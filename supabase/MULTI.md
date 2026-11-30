@@ -311,15 +311,19 @@ Sur le vrai Realtime, deux à trois appareils sur des réseaux différents :
   joueurs, dans la limite des 8 places, et seulement si le circuit de la manche a une ligne centrale (`room.botTrackOk` : circuits intégrés). Chacun note l'arrivée d'un bot
   quand SA simulation la franchit (`room.botFinish`) ; la clôture de l'hôte (`rend`) fait foi, comme pour les joueurs. La manche attend les bots comme des joueurs présents.
 - L'hôte annonce dans sa présence le nombre et le niveau prévus (`bots`, `botLevel`) : affichage du salon des invités seulement.
-- Limites : un bot ne pousse personne et ne se fait pas pousser (il n'entre pas dans les collisions douces) ; pas de bots en course libre.
+- **Collisions** (option « collisions douces ») : un bot est une voiture FIXE pour `softCollide` (`o.fixed`, `js/net/collide.js`) : on rebondit dessus en prenant tout le
+  choc (pas la moitié), lui garde sa trajectoire. Le pousser le rendrait différent chez chacun. Son état est celui du même pas de course que le nôtre (`botTick`).
+- **Course libre** : la liste part avec `start` (et avec `live`, pour un arrivant) ; les bots sont des fantômes partis du départ à chaque essai, qui suivent le chrono du
+  joueur. Leur temps est calculé d'avance (150 pas par image au plus) et rangé au tableau de la salle (`noteBotResult`, `botResults`), jamais envoyé.
 
 ### Réglages de la salle et outils de l'hôte
 
 | Message | Envoyé par | Contenu | Reçu |
 | --- | --- | --- | --- |
-| `cfg` | hôte (à tous, et à chaque arrivant après sa preuve) | `max` (2 à 8 places), `lock` (salle fermée) | cru seulement de l'hôte ; les membres refusent tout arrivant au-delà (comme le 9e, TECH-086) |
+| `cfg` | hôte (à tous, et à chaque arrivant après sa preuve) | `max` (2 à 8 places), `lock` (salle fermée), `pub` (salle publique : un nouvel hôte continue de l'annoncer) | cru seulement de l'hôte ; les membres refusent tout arrivant au-delà (comme le 9e, TECH-086) |
 | `kick` | hôte | `id` | visé : il quitte la salle ; les autres le retirent et ne le relient plus jamais (`_banned`) |
 | `emote` | chacun | `i` (numéro dans `EMOTES`) | borné, un par joueur toutes les 0,9 s ; seul le numéro voyage |
+| `propose` | hôte, à l'arrivée d'une Course | `e`, `tracks` (3 au plus : `b-…` ou `c:…`), `in` (délai du vote) | seulement de l'hôte et pour la course qui vient de finir ; chacun vote par sa présence (`vote`) ; l'interface de l'hôte lance le plus demandé (`voteWinner`) |
 
 - `max` et `lock` sont aussi dans la **présence** de l'hôte : un arrivant est refusé dès `Room.join`, avec « Salle pleine (N joueurs). » ou « Salle fermée par l'hôte » (un
   onglet rechargé qui reprend sa place passe quand même). Ils suivent le rôle d'hôte (un nouvel hôte les republie).

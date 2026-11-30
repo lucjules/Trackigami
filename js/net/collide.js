@@ -43,7 +43,9 @@ export function presentState(o, leadS) {
 // À plus de 2 × 30 m/s d'approche (face-à-face à pleine vitesse), le plafond par pas ne suffit plus à arrêter les voitures dans le chevauchement : elles se traversent
 // en perdant la même vitesse (au plus quelques m/s), au lieu d'être renvoyées.
 
-// self : { pos, vel } (modifié) ; others : [{ id?, pos, vel }] déjà filtrés (vivants, ni arrivés ni téléportés à l'instant) ; memo : Map gardée par l'appelant d'un pas à
+// Voiture FIXE (0.32.0, o.fixed : un bot du multijoueur, net/bots.js) : elle ne réagit pas (sa trajectoire est une simulation que chaque joueur calcule à l'identique :
+// la pousser la rendrait différente chez chacun). C'est un obstacle très lourd : on prend TOUT le choc (pas la moitié), et sa vitesse affichée est la vraie.
+// self : { pos, vel } (modifié) ; others : [{ id?, pos, vel, fixed? }] déjà filtrés (vivants, ni arrivés ni téléportés à l'instant) ; memo : Map gardée par l'appelant d'un pas à
 // l'autre (contacts en cours). Renvoie le nombre de contacts.
 export function softCollide(self, others, { radius = CAR_R, reachY = REACH_Y, memo = null } = {}) {
   let hits = 0, dvx = 0, dvz = 0, sx = 0, sz = 0;
@@ -71,10 +73,10 @@ export function softCollide(self, others, { radius = CAR_R, reachY = REACH_Y, me
     if (!c) { c = { nx, nz, rv0: sn - on, on0: on, given: 0, imp: 0 }; if (memo && key != null) memo.set(key, c); }
     if (seen && key != null) seen.add(key);
     // Sa réaction pas encore visible : ce que je me suis donné, moins ce que sa vitesse affichée montre déjà de recul (on0 − on).
-    const unseen = Math.max(0, c.given - Math.max(0, c.on0 - on));
+    const unseen = o.fixed ? 0 : Math.max(0, c.given - Math.max(0, c.on0 - on));
     const rv = sn - (on - unseen);
     const target = RESTITUTION * Math.max(0, -c.rv0);                  // vitesse de séparation visée
-    const j = Math.min(Math.max(0, (target - rv) / 2), Math.max(0, MAX_IMPULSE - c.imp));
+    const j = Math.min(Math.max(0, (target - rv) / (o.fixed ? 1 : 2)), Math.max(0, MAX_IMPULSE - c.imp));
     const push = rv < SEP_SPEED ? Math.min(MAX_DV_STEP, pen * 1.2) : 0;
     dvx += nx * (j + push); dvz += nz * (j + push); used.push([c, j, push]);
     const sh = Math.min(MAX_SHIFT_STEP, pen * 0.5);
