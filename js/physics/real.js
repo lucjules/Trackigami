@@ -1,11 +1,13 @@
-// Physique « réaliste » — V0 d'ESSAI (0.35.0, docs/ANALYSE-PHYSIQUE.md). Seulement pour SENTIR la future physique : aucun record, aucun classement, aucun
-// replay (la course est marquée non vérifiable), pas de calibrage des circuits, des médailles ni du pilote automatique. Un circuit peut être impossible à finir.
+// Physique « réaliste » — version d'ESSAI (V0 en 0.35.0, V0.1 en 0.36.0 ; docs/ANALYSE-PHYSIQUE.md). Seulement pour SENTIR la future physique : aucun record,
+// aucun classement, aucun replay (la course est marquée non vérifiable), pas de calibrage des circuits, des médailles ni du pilote automatique. Un circuit peut
+// être impossible à finir.
 //
 // La voiture est un CORPS RIGIDE (masse, inertie en tangage, roulis et lacet, rotation dans les trois axes) porté par QUATRE ROUES : chacune a sa suspension
-// (ressort, amortisseur, butée) donc SA charge, et un pneu dont l'adhérence sature (formule de type Pacejka) et dépend de cette charge, dans un cercle de friction
-// (accélérer en virage fait décrocher). Rien n'est imposé : ni angle de braquage selon la vitesse, ni contre-braquage, ni aide de glisse, ni recollage au sol.
-// Moteur limité en puissance (propulsion à 70 % sur l'arrière), traînée et appui aérodynamiques, freins répartis avant / arrière. En l'air : seul le moment
-// cinétique compte (ni aérofrein, ni bascule aux pédales). Une roue dans le vide n'a plus d'appui : la voiture penche de ce côté et peut basculer.
+// (ressort, amortisseur, butée) donc SA charge, et un pneu dont l'adhérence sature (formule de type Pacejka) et dépend de cette charge, dans un cercle de friction.
+// V0.1 : pneus tendres de F1 (beaucoup d'adhérence, réponse vive), braquage réduit avec la vitesse, moteur et freins dosés sous la limite du pneu (ni patinage
+// ni blocage), réceptions bues par les amortisseurs. Moteur limité en puissance (65 % sur l'arrière), traînée et appui, freins répartis avant / arrière.
+// En l'air : le moment cinétique, un PETIT contrôle (volant, gaz, frein) et l'air qui pousse la caisse selon son orientation. Une roue dans le vide n'a plus
+// d'appui : la voiture penche de ce côté et peut basculer.
 //
 // Ce qui reste la physique actuelle dans cette V0 : les murs, obstacles et bordures (sondes de walls.js), les loopings, murs et tubes (ribbon.js), la moto, le
 // bateau, le deltaplane et la gravité inversée (la voiture repasse alors sur l'ancienne physique, puis revient). Pas de déterminisme garanti entre machines
@@ -16,37 +18,46 @@ import { CAR } from './specs.js';
 import { datan, datan2, dasin, dsin, dcos, hypot2 } from '../dmath.js';
 
 export const REAL = {
-  hcg: 0.55,          // hauteur du centre de gravité au-dessus du bas de la voiture (m)
-  tw: 0.85,           // demi-voie (m)
+  hcg: 0.36,          // hauteur du centre de gravité au-dessus du bas de la voiture (m)
+  tw: 0.95,           // demi-voie (m)
   a: 1.35, b: 1.4,    // centre de gravité -> essieux avant / arrière (m)
   hp: 0.75,           // hauteur des points d'ancrage des suspensions (m)
   rest: 0.85,         // longueur de suspension + rayon de roue au repos (m)
   staticComp: 0.1,    // écrasement à l'arrêt (m) : fixe la raideur des ressorts
-  travel: 0.4,        // écrasement au-delà duquel la butée prend le relais (m)
-  zeta: 0.42,         // amortissement (part du critique)
+  travel: 0.42,       // écrasement au-delà duquel la butée prend le relais (m)
+  zeta: 0.42,         // amortissement (part du critique)…
+  zetaBump: 1.8,      // … à l'écrasement rapide (réception) : l'amortisseur boit le choc au lieu de le rendre (pas de rebond)
   arbF: 1.1, arbR: 0.55,   // barres antiroulis avant / arrière (part de la raideur d'un ressort) : moins de roulis, roue intérieure gardée au sol ; plus raide à l'avant = voiture stable (sous-vireuse)
-  mu: 1.3,            // adhérence du pneu sur route
-  B: 7.5, C: 1.55,    // forme de la courbe d'adhérence (pic vers 12° de dérive)
+  mu: 1.9,            // adhérence du pneu sur route (0.36 : pneus tendres de F1)
+  B: 13, C: 1.5,      // forme de la courbe d'adhérence : pic vers 7,5° de dérive, réponse vive
+  tc: 0.92,           // motricité et freinage gardés sous la limite du pneu (part de l'adhérence restante après le virage) : pas de patinage ni de blocage
   power: 430,         // puissance (W/kg)
   traction: 24,       // poussée maximale des roues (m/s²) à basse vitesse
-  rearShare: 0.7,     // part du moteur sur l'arrière
+  rearShare: 0.65,    // part du moteur sur l'arrière
   drag: 8.5e-4,       // traînée (m/s² par (m/s)²)
-  downforce: 0.0028,  // appui (m/s² par (m/s)²)
+  downforce: 0.0035,  // appui (m/s² par (m/s)²)
   brake: 34,          // freinage maximal (m/s²)
   brakeFront: 0.62,   // part du freinage à l'avant
   engineBrake: 0.8,   // frein moteur, gaz relâchés (m/s²)
   rolling: 0.012,     // résistance au roulement (part de la charge)
   reverse: 8, reverseMax: 15,
-  steerMax: 0.55,     // braquage maximal des roues (rad, ≈ 32°)…
-  steerV: 26,         // … réduit avec la vitesse (direction moins démultipliée à haute vitesse) : steerMax / (1 + v / steerV)
+  steerMax: 0.45,     // braquage maximal des roues (rad, ≈ 26°) à l'arrêt…
+  steerV: 12,         // … réduit avec la vitesse : steerMax / (1 + v / steerV) (≈ 12° à 50 km/h, 5° à 200 km/h)
   Ipitch: 1.75, Iyaw: 1.95, Iroll: 0.55,      // inerties (m²) : tangage, lacet, roulis
   airDamp: 0.03,      // amortissement de la rotation en l'air (1/s), presque rien
+  // Petit contrôle en l'air (0.36) : bien moins que la physique officielle, juste de quoi le sentir. Volant : la voiture pivote (et penche un peu) ;
+  // gaz : le nez descend ; frein : il remonte. Accélération angulaire (rad/s²) tant que la rotation AJOUTÉE dans ce sens reste sous son plafond (rad/s) :
+  // ≈ 13 °/s au volant et 14 °/s aux pédales (la physique officielle : 26 °/s et 22° de bascule). La rotation prise au décollage reste ; on peut juste la nuancer.
+  airYaw: 0.7, airYawRate: 0.22, airRoll: 0.3, airRollRate: 0.1, airPitch: 0.7, airPitchRate: 0.18,
+  // L'air sur la caisse (en vol) : une plaque qui s'oppose à la vitesse perpendiculaire à ses faces. Voiture tournée : l'air la pousse de côté (la trajectoire suit
+  // un peu le nez). Nez levé : elle porte un peu et freine ; nez baissé : elle plonge.
+  airSide: 0.004, airLift: 0.004,
   bodyK: 650, bodyC: 26, bodyMu: 0.55,       // caisse contre la route (toit, flancs, nez) : raideur, amortissement, frottement
   roofReset: 1.5,     // secondes sur le toit (ou le flanc), presque à l'arrêt, avant le retour automatique au checkpoint
 };
 // Coins de la caisse (repère de la voiture, depuis le bas du centre) : seuls points de la carrosserie qui touchent la route.
 const BODY = [];
-for (const x of [-0.95, 0.95]) for (const y of [0.3, 1.3]) for (const z of [-2.15, 2.15]) BODY.push([x, y, z]);
+for (const x of [-0.95, 0.95]) for (const y of [0.55, 1.3]) for (const z of [-2.15, 2.15]) BODY.push([x, y, z]);
 // Adhérence selon le revêtement (part de mu) ; le terrain hors de la route accroche moins et freine.
 const SURF_MU = { ice: 0.25, drift: 0.7, slow: 0.9, water: 0.5, boost: 1, conveyor: 0.9, magnet: 1.1 };
 const WHEELS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];      // (côté : −1 gauche, +1 droite ; essieu : −1 avant, +1 arrière)
@@ -68,6 +79,7 @@ function qFromBasis(r, u, k, q) {
   qnorm(q);
 }
 const V = () => ({ x: 0, y: 0, z: 0 });
+const clampV = (x, a) => (x < -a ? -a : x > a ? a : x);
 const AX = { r: V(), u: V(), f: V() }, CP = V(), TMP = V(), FW = V(), SW = V();
 
 export class RealCarPhysics extends CarPhysics {
@@ -113,8 +125,12 @@ export class RealCarPhysics extends CarPhysics {
     inp = this._controls(inp);
     this.driftT = 0; this.driftCharge = 0;
     this._realStep(inp);
-    const yaw0 = this.yaw;
+    const yaw0 = this.yaw, om0 = this.omega;
     if (this._collide()) return;                    // (déplacement, murs, obstacles, entrée d'un ruban, noyade : l'ancienne physique)
+    // Choc contre un mur : la rotation qu'il donne (omega de walls.js) passe à la caisse. Plaquée nez au mur à l'arrêt, le mur la fait pivoter vers sa tangente
+    // (unstick) : sans cela, gaz à fond contre une bordure, la voiture restait collée.
+    if (this.omega !== om0) this.w.y -= this.omega - om0;
+    if (this.unstick && this.grounded) { const want = this.unstick; if (-want * this.w.y < want * want) this.w.y = -want; }
     // Un mur a tourné la voiture (elle s'aligne sur lui) : l'orientation 3D suit, autour du haut du monde.
     const dy = this.yaw - yaw0;
     if (dy) { const h = dy / 2, s = dsin(h), c = dcos(h), q = this.q, x = q.x, y = q.y, z = q.z, w = q.w; q.x = c * x + s * z; q.y = c * y + s * w; q.z = c * z - s * x; q.w = c * w - s * y; qnorm(q); }
@@ -122,11 +138,11 @@ export class RealCarPhysics extends CarPhysics {
   }
 
   _realStep(inp) {
-    const dt = DT, q = this.q, p = this.pos, v = this.vel, w = this.w, R = REAL, g = this.g * (this.gravMul || 1);
+    const dt = DT, q = this.q, p = this.pos, v = this.vel, w = this.w, R = REAL, g = this.g;
     qrot(q, 1, 0, 0, AX.r); qrot(q, 0, 1, 0, AX.u); qrot(q, 0, 0, -1, AX.f);
     const { r, u, f } = AX;
     const cx = p.x + u.x * R.hcg, cy = p.y + u.y * R.hcg, cz = p.z + u.z * R.hcg;      // centre de gravité
-    const kS = (g / 4) / R.staticComp, cD = 2 * R.zeta * Math.sqrt(kS / 0.25) * 0.25;
+    const kS = (g / 4) / R.staticComp, cD = 2 * R.zeta * Math.sqrt(kS / 0.25) * 0.25, cB = cD * R.zetaBump / R.zeta;
     const hv = hypot2(v.x, v.z);
     const delta = this.steer * R.steerMax / (1 + hv / R.steerV);
     this.steerAngle = delta;
@@ -168,8 +184,9 @@ export class RealCarPhysics extends CarPhysics {
       // Suspension : ressort + amortisseur, butée au-delà de la course.
       // Barre antiroulis : la roue plus écrasée que sa voisine du même essieu porte plus, l'autre moins.
       const other = C[i ^ 1];
-      let fs = kS * comp + cD * (comp - prevC) / dt + kS * (axle < 0 ? R.arbF : R.arbR) * (comp - other);
-      if (comp > R.travel) { fs += kS * 25 * (comp - R.travel); bottom = Math.max(bottom, comp - R.travel); }
+      const cv = (comp - prevC) / dt;                                 // vitesse d'écrasement
+      let fs = kS * comp + (cv > 1.5 ? cD * 1.5 + cB * (cv - 1.5) : cD * cv) + kS * (axle < 0 ? R.arbF : R.arbR) * (comp - other);
+      if (comp > R.travel) { fs += kS * 12 * (comp - R.travel); bottom = Math.max(bottom, comp - R.travel); }
       if (fs < 0) fs = 0;
       // Pneu : direction de la roue (braquée à l'avant), dans le plan de la route.
       const sd = axle < 0 ? dsin(delta) : 0, cd = axle < 0 ? dcos(delta) : 1;
@@ -186,8 +203,10 @@ export class RealCarPhysics extends CarPhysics {
       if (Math.abs(vl) < 2.5 && Math.abs(vt) < 2.5) fy = -fzMax * Math.max(-1, Math.min(1, vt / 0.6));
       else { const alpha = datan2(vt, Math.max(Math.abs(vl), 3)); fy = -fzMax * dsin(R.C * datan(R.B * alpha)); }
       // Longitudinal : moteur (réparti), freins (répartis), roulement ; hors route, le terrain freine.
-      let fx = drive * (axle < 0 ? 1 - R.rearShare : R.rearShare) / 2;
-      if (inp.brake && !reversing) fx -= Math.sign(vl) * R.brake * (axle < 0 ? R.brakeFront : 1 - R.brakeFront) / 2;
+      // Moteur et freins plafonnés à l'adhérence qui reste une fois le virage servi (motricité et freinage dosés : ni patinage ni blocage).
+      const room = R.tc * Math.sqrt(Math.max(0, fzMax * fzMax - fy * fy));
+      let fx = clampV(drive * (axle < 0 ? 1 - R.rearShare : R.rearShare) / 2, room);
+      if (inp.brake && !reversing) fx -= Math.sign(vl) * Math.min(room, R.brake * (axle < 0 ? R.brakeFront : 1 - R.brakeFront) / 2);
       else if (!inp.throttle && !reversing) fx -= Math.sign(vl) * Math.min(Math.abs(vl) * 2, R.engineBrake / 4);
       fx -= Math.sign(vl) * Math.min(Math.abs(vl), (R.rolling + (s.type === 'road' ? 0 : 0.05)) * fs);
       // Cercle de friction : la force totale du pneu ne dépasse pas mu × charge.
@@ -225,7 +244,22 @@ export class RealCarPhysics extends CarPhysics {
     ax -= v.x * sp * R.drag; ay -= v.y * sp * R.drag; az -= v.z * sp * R.drag;
     const df = R.downforce * vf * vf;
     ax -= u.x * df; ay -= u.y * df; az -= u.z * df;
+    // En vol : l'air sur la caisse (vitesse le long de la droite et du haut de la voiture, freinée comme par une plaque).
+    if (!contacts && !body) {
+      const vr = v.x * r.x + v.y * r.y + v.z * r.z, vu = v.x * u.x + v.y * u.y + v.z * u.z;
+      const ks = R.airSide * vr * sp, kl = R.airLift * vu * sp;
+      ax -= r.x * ks + u.x * kl; ay -= r.y * ks + u.y * kl; az -= r.z * ks + u.z * kl;
+    }
     v.x += ax * dt; v.y += ay * dt; v.z += az * dt;
+    // Petit contrôle en l'air : volant (lacet + un peu de roulis), gaz (nez en bas), frein (nez en haut), tant que la rotation dans ce sens reste lente.
+    if (!contacts && !body) {
+      const st = clampV(this.steer, 1), pt = (inp.brake ? 1 : 0) - (inp.throttle ? 1 : 0);
+      const wu = w.x * u.x + w.y * u.y + w.z * u.z, wr = w.x * r.x + w.y * r.y + w.z * r.z, wf = w.x * f.x + w.y * f.y + w.z * f.z;
+      const ay_ = st && -st * wu < R.airYawRate * Math.abs(st) ? -st * R.airYaw * dt : 0;
+      const ar_ = st && st * wf < R.airRollRate * Math.abs(st) ? st * R.airRoll * dt : 0;
+      const ap_ = pt && pt * wr < R.airPitchRate ? pt * R.airPitch * dt : 0;
+      w.x += u.x * ay_ + f.x * ar_ + r.x * ap_; w.y += u.y * ay_ + f.y * ar_ + r.y * ap_; w.z += u.z * ay_ + f.z * ar_ + r.z * ap_;
+    }
     // Rotation : couple dans le repère de la voiture, divisé par l'inertie de chaque axe (droite = tangage, haut = lacet, avant = roulis).
     const tr = tx * r.x + ty * r.y + tz * r.z, tu = tx * u.x + ty * u.y + tz * u.z, tf = tx * f.x + ty * f.y + tz * f.z;
     const kD = contacts ? 0 : R.airDamp;
@@ -250,7 +284,8 @@ export class RealCarPhysics extends CarPhysics {
     this.grounded = contacts > 0;
     if (contacts) { const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; this.n.x = nx / l; this.n.y = ny / l; this.n.z = nz / l; this.airTime = 0; }
     else this.airTime += dt;
-    if (!wasGrounded && contacts && landV > 3) this.ev.land = landV;
+    // Réception sur les roues : les suspensions l'absorbent, pas de choc (ni secousse, ni tassement de caméra, ni poussière). Seule la caisse qui touche en fait un.
+    void wasGrounded; void landV;
     this.wheelsOn = contacts;
     // Sur le toit ou le flanc, presque à l'arrêt : retour automatique au checkpoint (même chemin que la voiture perdue).
     const upY = u.y;

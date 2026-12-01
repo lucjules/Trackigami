@@ -6,6 +6,25 @@ multijoueurs y sont liés. Une version qui change `PHYS_VER` impose de **redépl
 
 *Les nombres des sections anciennes (portées en cases, vitesses de saut…) sont ceux du monde de leur époque ; le monde est passé de cases de 24 m à 32 m en 0.9.11.*
 
+## Bêta 0.36.0 — physique réaliste d'essai V0.1 : pneus de F1, réceptions sans choc, petit contrôle en l'air
+
+**`PHYS_VER` reste 39, `NET_VER` reste 8** : seul l'essai « 🧪 Physique réaliste » change (`js/physics/real.js`), toujours sans record ni replay.
+
+Retours sur la V0 : « la voiture glisse trop en virage à petite vitesse », « un choc à chaque saut alors que la voiture arrive sur ses roues », « un tout petit contrôle en l'air ».
+
+- **Pneus tendres de F1** : adhérence 1,9 (au lieu de 1,3), réponse plus vive (pic d'adhérence vers 7,5° de dérive au lieu de 12°), un peu plus d'appui.
+  - Braquage réduit plus tôt avec la vitesse (≈ 12° à 50 km/h au lieu de 20°) : plus de survirage à basse vitesse.
+  - Moteur et freins dosés sous la limite du pneu (ce qui reste d'adhérence après le virage) : ni patinage qui fait partir l'arrière, ni blocage.
+  - Centre de gravité plus bas (0,36 m) et voie plus large (1,9 m), comme une monoplace : avec autant d'adhérence, la V0 se retournait en virage.
+  - Mesuré sur sol plat, volant à fond : aucune glisse jusqu'à 55 km/h (la V0 partait en tête-à-queue à 54 km/h).
+- **Réceptions** : les amortisseurs boivent le choc (amortissement plus fort quand ils s'écrasent vite, butée plus douce, caisse plus haute qu'avant au-dessus de la route). Une réception sur les roues ne fait plus ni secousse, ni tassement de caméra, ni poussière, ni rebond, et ne coûte plus de vitesse (chute de 10 m à 144 km/h : 0 rebond). Seule la caisse qui touche (toit, flanc, nez planté) fait un choc.
+- **Petit contrôle en l'air** (bien moins que la physique officielle : ≈ 13 °/s au volant au lieu de 26, ≈ 10 °/s aux pédales au lieu d'une bascule de 22°). La rotation prise au décollage reste ; on peut la nuancer.
+  - Volant : la voiture pivote et penche un peu.
+  - Gaz : le nez descend. Frein : il remonte.
+- **L'air sur la caisse en vol** : la voiture tournée, l'air la pousse un peu de côté (la trajectoire suit le nez). Nez levé, elle porte un peu et freine ; nez baissé, elle plonge.
+- **Murs** : la rotation donnée par un choc passe à la caisse, et une voiture plaquée nez à la bordure pivote pour se dégager (avant, gaz à fond contre une bordure, elle restait collée).
+- Indicatif (pilote automatique, qui n'est pas fait pour cette physique) : 75 circuits sur 84 finis (58 en V0).
+
 ## Bêta 0.35.0 — essai de la physique réaliste (V0), activable avant une course
 
 **`PHYS_VER` reste 39, `NET_VER` reste 8** : la physique actuelle, les records, replays, fantômes, bots, le multijoueur et la vérification serveur sont inchangés (empreinte des scénarios identique au bit près). La physique réaliste est un **essai à part**, à côté.
