@@ -520,5 +520,5 @@ export default {
   'Essai': 'Trial',
   'Essai de la future physique : quatre roues, suspensions, pneus, vraie bascule en l’air': 'Trial of the future physics: four wheels, suspension, tyres, real tumbling in the air',
   '🧪 Physique réaliste': '🧪 Realistic physics',
-  '🧪 Essai de la future physique (version 0, non réglée) : ni record, ni médaille, ni replay. Certains circuits peuvent être impossibles à finir.': '🧪 Trial of the future physics (version 0, not tuned): no record, no medal, no replay. Some tracks may be impossible to finish.',
+  '🧪 Essai de la future physique (version 0.1, non réglée) : ni record, ni médaille, ni replay. Certains circuits peuvent être impossibles à finir.': '🧪 Trial of the future physics (version 0.1, not tuned): no record, no medal, no replay. Some tracks may be impossible to finish.',
 };

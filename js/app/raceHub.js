@@ -227,7 +227,7 @@ export const raceHubMethods = {
       <div class="hub-ghosts hub-exp" role="group" aria-label="Essai"><span class="meta">Essai</span>
         <button class="chip${s.realPhysics ? ' on' : ''}" data-realphys aria-pressed="${!!s.realPhysics}" title="Essai de la future physique : quatre roues, suspensions, pneus, vraie bascule en l’air">🧪 Physique réaliste</button>
       </div>
-      ${s.realPhysics ? '<p class="meta hub-hint hub-exp-hint">🧪 Essai de la future physique (version 0, non réglée) : ni record, ni médaille, ni replay. Certains circuits peuvent être impossibles à finir.</p>' : ''}
+      ${s.realPhysics ? '<p class="meta hub-hint hub-exp-hint">🧪 Essai de la future physique (version 0.1, non réglée) : ni record, ni médaille, ni replay. Certains circuits peuvent être impossibles à finir.</p>' : ''}
       ${rivals.length < MAX_RIVALS && h.board && h.board.boards.some((b) => b.id === 'world') ? '<p class="meta hub-hint">Ajoute jusqu’à 3 rivaux en ligne avec 👻 dans le classement mondial.</p>' : ''}
       ${cats.length ? `<div class="hub-cats" role="radiogroup" aria-label="Catégorie de record"><span class="meta">Catégorie de record</span>
         <button class="chip${d.variant ? '' : ' on'}" role="radio" aria-checked="${!d.variant}" data-cat="">🏁 Officiel</button>

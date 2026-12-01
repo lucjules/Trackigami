@@ -755,5 +755,5 @@ export default {
   'Essai': 'Prueba',
   'Essai de la future physique : quatre roues, suspensions, pneus, vraie bascule en l’air': 'Prueba de la futura física: cuatro ruedas, suspensiones, neumáticos, vuelcos reales en el aire',
   '🧪 Physique réaliste': '🧪 Física realista',
-  '🧪 Essai de la future physique (version 0, non réglée) : ni record, ni médaille, ni replay. Certains circuits peuvent être impossibles à finir.': '🧪 Prueba de la futura física (versión 0, sin ajustar): ni récord, ni medalla, ni repetición. Algunos circuitos pueden ser imposibles de terminar.',
+  '🧪 Essai de la future physique (version 0.1, non réglée) : ni record, ni médaille, ni replay. Certains circuits peuvent être impossibles à finir.': '🧪 Prueba de la futura física (versión 0.1, sin ajustar): ni récord, ni medalla, ni repetición. Algunos circuitos pueden ser imposibles de terminar.',
 };
