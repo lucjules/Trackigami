@@ -196,6 +196,21 @@ const ICONS = {
   'mod:mv2': svg(`<rect x="18" y="8" width="12" height="32" fill="${ROAD}"/><path d="M4 24h10M8 19l-5 5 5 5M44 24H34M40 19l5 5-5 5" stroke="#5ff2ff" stroke-width="3" fill="none"/>`),
   'mod:tn': svg(`<path d="M6 44V22a18 18 0 0 1 36 0v22" stroke="#7fe9ff" stroke-width="3.5" fill="none"/><rect x="14" y="22" width="20" height="24" fill="${ROAD}"/>`),
 };
+// PROTOTYPE « élan » (2) : départ / arrivée larges ou sur zone : mêmes icônes que le départ et l'arrivée.
+ICONS.startW = ICONS.startZ = ICONS.start; ICONS.finishW = ICONS.finishZ = ICONS.finish;
+// Pentes de terrain, demi-pentes en diagonale et quarts de tube : icônes vues de dessus (zone grise, flèche = sens de la montée, trait = bord haut).
+{
+  const Z = '#454a6a', UP = '#7dffb2', EDGE = '#ffb84d';
+  const arrow = (x1, y1, x2, y2) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${UP}" stroke-width="3"/><circle cx="${x2}" cy="${y2}" r="3.5" fill="${UP}"/>`;
+  const tri = { BL: '4,4 4,44 44,44', BR: '44,4 44,44 4,44', HL: '4,4 44,4 4,44', HR: '4,4 44,4 44,44' };
+  for (const S of [1, 2]) {
+    for (const [k, pts] of Object.entries(tri)) ICONS['tdg' + k + S] = svg(`<polygon points="${pts}" fill="${Z}" stroke="${EDGE}" stroke-width="2"/>${arrow(k.endsWith('L') ? 14 : 34, 38, k.endsWith('L') ? 14 : 34, 14)}`);
+    ICONS['tsl' + S] = svg(`<rect x="4" y="4" width="40" height="40" fill="${Z}"/><path d="M4 4h40" stroke="${EDGE}" stroke-width="3"/>${arrow(24, 38, 24, 12)}`);
+  }
+  ICONS.tqp = svg(`<rect x="4" y="4" width="40" height="40" fill="${Z}"/><path d="M4 44h8q28 0 30-40" stroke="${UP}" stroke-width="3.5" fill="none"/><path d="M4 4h40" stroke="${EDGE}" stroke-width="3"/>`);
+  ICONS.tqpi = svg(`<rect x="4" y="4" width="40" height="40" fill="${Z}"/><path d="M4 30A26 26 0 0 0 30 4" stroke="${UP}" stroke-width="3.5" fill="none"/><path d="M4 44h40V4" stroke="${EDGE}" stroke-width="3" fill="none"/>`);
+  ICONS.tqpo = svg(`<rect x="4" y="4" width="40" height="40" fill="${Z}"/><path d="M44 18A26 26 0 0 0 18 44" stroke="${UP}" stroke-width="3.5" fill="none"/><circle cx="44" cy="44" r="5" fill="${EDGE}"/>`);
+}
 
 // Mode guidé de l'éditeur (nouveau joueur) : l'essentiel seulement, pour commencer sans se perdre : les familles « Droite » (avec ses pentes) et « Virage », le départ, l'arrivée et le checkpoint.
 // (La pente est un réglage de la famille « Droite », le grand virage un réglage de la famille « Virage » : ni l'une ni l'autre n'est une pièce à part.)
@@ -227,12 +242,12 @@ export const LIBRARY = [
   { id: 'roads', label: 'Routes', items: ['fam:straight', 'fam:turn', 'fam:chicane', 'fam:courbe', 'fam:largeur', 'fam:carrefour', 'fam:fork'] },
   { id: 'acro', label: 'Acrobaties', items: ['fam:roll', 'fam:loop', 'fam:vertical', 'fam:cork', 'twist'] },
   { id: 'tubes', label: 'Tubes', items: ['fam:tube'] },
-  { id: 'areas', label: 'Surfaces', items: ['fam:plaque', 'fam:terrain'] },
-  { id: 'race', label: 'Course', items: ['start', 'finish', 'ring'] },
+  { id: 'areas', label: 'Surfaces', items: ['fam:plaque', 'fam:terrain', 'fam:quarttube'] },
+  { id: 'race', label: 'Course', items: ['start', 'finish', 'startW', 'finishW', 'startZ', 'finishZ', 'ring'] },
 ];
 // Décors : cinq familles au lieu de 35 catégories en ligne. Les SOLIDES (piliers, murs pleins, blocs, obstacles) comptent pour la course : à part.
 export const DECO_FAMS = [
-  { id: 'solid', label: 'Solides', cats: ['struct', 'wallsS', 'blocks', 'obstacles'], hint: 'Comptent pour la course : la voiture les heurte ou roule dessus (ils changent la signature du circuit).' },
+  { id: 'solid', label: 'Solides', cats: ['struct', 'pillarsArm', 'wallsS', 'blocks', 'gridBlocks', 'obstacles'], hint: 'Comptent pour la course : la voiture les heurte ou roule dessus (ils changent la signature du circuit).' },
   { id: 'side', label: 'Bord de piste', cats: ['race', 'signs', 'lights', 'shapes', 'build', 'image'] },
   { id: 'land', label: 'Paysages', cats: ['nature', 'jungle', 'beach', 'sea', 'sky', 'space', 'cave', 'winter'] },
   { id: 'place', label: 'Lieux et objets', cats: ['city', 'factory', 'farm', 'castle', 'vehicles', 'sport', 'fair', 'wild', 'japan', 'candy', 'party'] },

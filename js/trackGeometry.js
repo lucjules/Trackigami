@@ -2,7 +2,7 @@
 // Le maillage complet (tronçons, objets mobiles, lampes) est assemblé par TrackView dans trackMesh.js.
 import * as THREE from './vendor/three.module.min.js';
 import { CELL, HALF, LEVEL_H, ROAD_HALF, RAIL_W, RAIL_H, SLAB_T } from './constants.js';
-import { PIECES, SURFACES, RING_R, RING_Y, arcParams, sbendPoint, plateShape, plateEdges, plateOutline, areaCentroid, roadHalf, junctionRects, baseY, tileCenter, tileParam, forkBranchX, forkSep, sampleLocal, cpKind, beltSpeed, isOriented, hasNoRails, profH, profOf, terrainH } from './pieces.js';
+import { lineOff, terrainIn, PIECES, SURFACES, RING_R, RING_Y, arcParams, sbendPoint, plateShape, plateEdges, plateOutline, areaCentroid, roadHalf, junctionRects, baseY, tileCenter, tileParam, forkBranchX, forkSep, sampleLocal, cpKind, beltSpeed, isOriented, hasNoRails, profH, profOf, terrainH } from './pieces.js';
 import { WATER_DROP, boatDrop } from './track/shared.js';
 import { ribbonOf, frameLocal } from './ribbons.js';
 import { renderOptions } from './renderOptions.js';
@@ -245,7 +245,7 @@ export function stripsFor(tile) {
     // 0.12.0 : en pente aussi (droite, ou profil courbe : 12 tronçons par case pour que le raccord reste lisse).
     const n = profOf(p) === 'l' ? 4 * p.size : 12 * p.size * (Math.abs(p.rise) >= 3 * p.size ? 2 : 1);
     const fr = !p.rise ? lineStrip(0, p.size * HALF, -p.size * HALF, base, base, n) : profOf(p) === 'l' ? lineStrip(0, p.size * HALF, -p.size * HALF, base, base + p.rise * LEVEL_H, n) : profileStrip(p, base, n);
-    fr.forEach((f, i) => { f.hw = roadHalf(p, i / n); });
+    fr.forEach((f, i) => { f.hw = roadHalf(p, i / n); if (p.off) f.p[0] += lineOff(p, i / n); });      // (PROTOTYPE : axe décalé)
     return [fr];
   }
   // Ligne droite : profil vertical droit (4 tronçons) ou courbe (12 tronçons pour que le raccord reste lisse).
@@ -596,26 +596,44 @@ function terrainMesh(gb, glow, tile) {
   const sty = tile.col || tile.th ? styleFor(tile) : null;
   const top = s ? SURFACE_STYLE[s].road : sty ? sty.road : [PALETTE.platA, PALETTE.platB];
   const side = (sty && sty.pal && sty.pal.slab) || PALETTE.slab, under = (sty && sty.pal && sty.pal.under) || PALETTE.under;
-  const n = 6, L = CELL;
+  const qp = P.terrain[0] === 'q', n = qp ? 16 : 6, L = CELL;
   const X = (u) => -HALF + u * L, Z = (w) => HALF - w * L, Y = (u, w) => y + terrainH(P, u, w, TT).H * LEVEL_H;
   const V = (u, w) => [X(u), Y(u, w), Z(w)];
+  const inn = (q) => terrainIn(P, q[0], q[1]);
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-    const u0 = i / n, u1 = (i + 1) / n, w0 = j / n, w1 = (j + 1) / n;
-    const A = V(u0, w0), B = V(u1, w0), C = V(u1, w1), D = V(u0, w1), col = top[(i + j) % 2];
-    gb.tri(A, B, C, col); gb.tri(A, C, D, col);
+    const u0 = i / n, u1 = (i + 1) / n, w0 = j / n, w1 = (j + 1) / n, col = top[(i + j) % 2];
+    const c = [[u0, w0], [u1, w0], [u1, w1], [u0, w1]], ins = c.map(inn);
+    if (ins.every(Boolean)) { gb.tri(V(...c[0]), V(...c[1]), V(...c[2]), col); gb.tri(V(...c[0]), V(...c[2]), V(...c[3]), col); continue; }
+    // case coupée par la diagonale de l'emprise : le demi-carré qui est dedans (ordre des sommets conservé)
+    for (const [a, b2, d] of [[0, 1, 2], [0, 2, 3], [0, 1, 3], [1, 2, 3]]) {
+      if (ins[a] && ins[b2] && ins[d] && inn([(c[a][0] + c[b2][0] + c[d][0]) / 3, (c[a][1] + c[b2][1] + c[d][1]) / 3])) { gb.tri(V(...c[a]), V(...c[b2]), V(...c[d]), col); break; }
+    }
   }
-  // Tranches (les deux faces : la dalle se voit de partout) et dessous.
-  const edge = (pts) => {
+  // Tranches (les deux faces : la dalle se voit de partout), bordures (option eb : elles suivent la pente) et dessous.
+  const style = styleFor(tile);
+  const edge = (pts, bit) => {
+    const on = bit >= 0 && !!(tile.eb & (1 << bit));
     for (let k = 0; k + 1 < pts.length; k++) {
       const [ua, wa] = pts[k], [ub, wb] = pts[k + 1];
       const a0 = [X(ua), y0, Z(wa)], b0 = [X(ub), y0, Z(wb)], a1 = V(ua, wa), b1 = V(ub, wb);
       gb.quad(a0, b0, b1, a1, side); gb.quad(a1, b1, b0, a0, side);
-      gb.quad([a1[0], a1[1] + 0.03, a1[2]], [b1[0], b1[1] + 0.03, b1[2]], [b1[0], b1[1] + 0.03, b1[2]], [a1[0], a1[1] + 0.03, a1[2]], PALETTE.platEdge);
+      if (!on) { gb.quad([a1[0], a1[1] + 0.03, a1[2]], [b1[0], b1[1] + 0.03, b1[2]], [b1[0], b1[1] + 0.03, b1[2]], [a1[0], a1[1] + 0.03, a1[2]], PALETTE.platEdge); continue; }
+      // bordure : muret de RAIL_H qui suit la pente, rayé comme les bordures de route
+      const col = k % 2 ? style.railA : style.railB, ta = [a1[0], a1[1] + RAIL_H, a1[2]], tb = [b1[0], b1[1] + RAIL_H, b1[2]];
+      gb.quad(a1, b1, tb, ta, col); gb.quad(ta, tb, b1, a1, col);
     }
   };
   const line = (f) => Array.from({ length: n + 1 }, (_, k) => f(k / n));
-  edge(line((t) => [t, 0])); edge(line((t) => [1, t])); edge(line((t) => [1 - t, 1])); edge(line((t) => [0, 1 - t]));
-  gb.quad([-HALF, y0, -HALF], [HALF, y0, -HALF], [HALF, y0, HALF], [-HALF, y0, HALF], under);
+  // contour (u, w) de l'emprise ; bits des bordures dans l'ordre des bords de la plaque carrée (pieces.js plateEdges : nord, est, sud, ouest)
+  const out = {
+    dBL: [[[0, 0], [1, 0], 2], [[1, 0], [0, 1], -1], [[0, 1], [0, 0], 3]],
+    dBR: [[[0, 0], [1, 0], 2], [[1, 0], [1, 1], 1], [[1, 1], [0, 0], -1]],
+    dHL: [[[0, 0], [1, 1], -1], [[1, 1], [0, 1], 0], [[0, 1], [0, 0], 3]],
+    dHR: [[[1, 0], [1, 1], 1], [[1, 1], [0, 1], 0], [[0, 1], [1, 0], -1]],
+  }[P.terrain] || [[[0, 0], [1, 0], 2], [[1, 0], [1, 1], 1], [[1, 1], [0, 1], 0], [[0, 1], [0, 0], 3]];
+  for (const [A, B, bit] of out) edge(line((t) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]), bit);
+  const poly = out.map(([A]) => [X(A[0]), Z(A[1])]);
+  for (let k = 1; k + 1 < poly.length; k++) { const T = [poly[0], poly[k], poly[k + 1]].map((q) => [q[0], y0, q[1]]); gb.tri(T[0], T[1], T[2], under); gb.tri(T[0], T[2], T[1], under); }
   if (s) surfaceDecals(glow, lineStrip(0, HALF * 0.6, -HALF * 0.6, y + Y(0.5, 0.2) - y, y + Y(0.5, 0.8) - y, 4), tile, true);
 }
 
@@ -746,7 +764,8 @@ function gate(gb, glow, tile) {
   const sp = cpKind(tile) ? 'checkpoint' : PIECES[tile.t].special;
   const y = baseY(tile);
   const color = PALETTE[sp];
-  const px = RO + 0.75;
+  const P = PIECES[tile.t], W = P.kind === 'area' ? HALF - 0.75 : P.hw ? P.hw[0] : ROAD_HALF;      // (PROTOTYPE : départ / arrivée larges ou sur zone)
+  const px = W + RAIL_W + 0.75;
   const top = 6.6;
   const style = tile.gs | 0, rails = !hasNoRails(tile);
   if (style === 0) {
@@ -756,7 +775,7 @@ function gate(gb, glow, tile) {
     }
   } else gateStyle(gb, glow, style, sp, color, y, px);
   if (style === 0) gateBeam(gb, glow, sp, color, y, px, top);
-  gateLine(gb, sp, color, y);
+  gateLine(gb, sp, color, y, W);
 }
 
 // Variantes du portique (0.9.68).
@@ -830,22 +849,22 @@ function gateBeam(gb, glow, sp, color, y, px, top) {
 }
 
 // Marquage au sol : damier (arrivée), ligne blanche (départ), tirets de la couleur du checkpoint.
-function gateLine(gb, sp, color, y) {
+function gateLine(gb, sp, color, y, RH = ROAD_HALF) {
   const ly = y + 0.03;
   if (sp === 'finish') {
-    const n = 18, w = (2 * ROAD_HALF) / n;
+    const n = 18, w = (2 * RH) / n;
     for (let i = 0; i < n; i++) {
       for (let r = 0; r < 2; r++) {
-        const x0 = -ROAD_HALF + i * w, z0 = -1 + r;
+        const x0 = -RH + i * w, z0 = -1 + r;
         gb.quad([x0, ly, z0 + 1], [x0 + w, ly, z0 + 1], [x0 + w, ly, z0], [x0, ly, z0], (i + r) % 2 ? '#1e1f2b' : '#f7f2ea');
       }
     }
   } else if (sp === 'start') {
-    gb.quad([-ROAD_HALF, ly, 0.5], [ROAD_HALF, ly, 0.5], [ROAD_HALF, ly, -0.5], [-ROAD_HALF, ly, -0.5], '#f7f2ea');
+    gb.quad([-RH, ly, 0.5], [RH, ly, 0.5], [RH, ly, -0.5], [-RH, ly, -0.5], '#f7f2ea');
   } else {
-    const n = 9, w = (2 * ROAD_HALF) / n;
+    const n = 9, w = (2 * RH) / n;
     for (let i = 0; i < n; i += 2) {
-      const x0 = -ROAD_HALF + i * w;
+      const x0 = -RH + i * w;
       gb.quad([x0, ly, 0.6], [x0 + w, ly, 0.6], [x0 + w, ly, -0.6], [x0, ly, -0.6], color);
     }
   }

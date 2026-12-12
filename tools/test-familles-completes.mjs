@@ -53,8 +53,8 @@ test('familles demandées : la montée existe en route étroite et en route larg
   assert.equal(PIECES.wslU1.rise / PIECES.wslU1.size, PIECES.slope.rise / PIECES.slope.size);
 });
 
-test('toute pièce posable de la palette appartient à une famille (sauf les pièces uniques : départ, arrivée, anneau turbo, vrille)', () => {
-  const ALONE = new Set(['start', 'finish', 'ring', 'twist']);
+test('toute pièce posable de la palette appartient à une famille (sauf les pièces uniques : départs, arrivées, anneau turbo, vrille)', () => {
+  const ALONE = new Set(['start', 'finish', 'ring', 'twist', 'startW', 'finishW', 'startZ', 'finishZ']);      // (PROTOTYPE « élan » (2) : départ et arrivée larges ou sur zone)
   const orphan = PIECE_ORDER.filter((t) => PIECES[t] && !LEGACY_TILE[t] && !REPLACED_BY_OPTION.has(t) && !ALONE.has(t) && !familyOf(t));
   assert.deepEqual(orphan, []);
 });

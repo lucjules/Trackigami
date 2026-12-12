@@ -6,12 +6,15 @@
 //   box  : pavé [x0, y0, z0, x1, y1, z1]
 //   ramp : même emprise, dessus en pente : y0 au bord avant (z1, côté +z) jusqu'à y1 au bord arrière (z0) ; on y monte en roulant vers −z
 //   pyr  : pyramide : base [x0, z0, x1, z1] à y0, sommet au centre à y1
+//   cornO / cornI (PROTOTYPE « élan » (2)) : coin de pente extérieur / intérieur : u = (x − x0)/(x1 − x0), w = (z1 − z)/(z1 − z0) ; dessus à
+//          y0 + (y1 − y0)·min(u, w) (angle saillant, haut au coin x1, z0) ou ·max(u, w) (angle rentrant), comme les coins des pentes de terrain
 //
 // Trois contacts, tous calculés ici (fonctions déterministes : dcos / dsin, racines carrées) :
 //   - les côtés : la sonde des bordures (physics/walls.js : _probe) les traite comme une bordure : même choc inélastique, même frottement ;
 //   - le dessus : roulable (track/surfaces.js : surfaceAt), comme une route ; une marche de moins de CAR.step se monte ;
 //   - le dessous : une voiture qui saute dessous s'y cogne la tête (physics/walls.js : _solidRoof).
 import { dcos, dsin, dtan, hypot2 } from './dmath.js';
+import { CELL, LEVEL_H } from './constants.js';
 
 const B = (x0, y0, z0, x1, y1, z1) => ({ t: 'box', b: [x0, y0, z0, x1, y1, z1] });
 // 0.9.69 : pièce TOURNÉE dans le repère du solide : pavé de demi-côtés (hx, hz), de y0 à y1, centré en (cx, cz) et tourné de a autour de la verticale
@@ -19,6 +22,7 @@ const B = (x0, y0, z0, x1, y1, z1) => ({ t: 'box', b: [x0, y0, z0, x1, y1, z1] }
 const RB = (cx, cz, a, hx, hz, y0, y1) => ({ t: 'box', b: [-hx, y0, -hz, hx, y1, hz], f: { ox: cx, oz: cz, c: dcos(a), s: dsin(a) } });
 const RAMP = (x0, y0, z0, x1, y1, z1) => ({ t: 'ramp', b: [x0, y0, z0, x1, y1, z1] });
 const PYR = (x0, y0, z0, x1, y1, z1) => ({ t: 'pyr', b: [x0, y0, z0, x1, y1, z1] });
+const CORN = (t, x0, y0, z0, x1, y1, z1) => ({ t, b: [x0, y0, z0, x1, y1, z1] });
 // Mur courbe : quart de cercle de rayon R (centre (−R/2, R/2) : le mur va de (R/2, R/2) à (−R/2, −R/2)), n pavés tangents qui se chevauchent un peu.
 function arcWall(R, n, th, H) {
   const out = [], da = Math.PI / 2 / n, hl = R * dtan(da / 2) + th * 0.5;
@@ -54,6 +58,20 @@ export const SOLIDS = {
   wedgeSteep: { label: 'Cale raide', parts: [RAMP(-6, 0, -4, 6, 4, 4)] },
   pyramidS:   { label: 'Pyramide pleine', parts: [PYR(-8, 0, -8, 8, 5, 8)] },
   archS:      { label: 'Arche pleine', parts: [B(-18, 0, -2, -14.6, 10, 2), B(14.6, 0, -2, 18, 10, 2), B(-18, 10, -2, 18, 12.4, 2)] },
+  // PROTOTYPE « élan » (2) : piliers à embranchements : un pilier de 12 m coiffé de 2, 3 ou 4 bras (poutres) qui portent la route au-dessus.
+  pillarY:    { label: 'Pilier à 2 bras', parts: [B(-1.6, 0, -1.6, 1.6, 12, 1.6), B(-10, 10.4, -0.8, 10, 12, 0.8)] },
+  pillarT3:   { label: 'Pilier à 3 bras', parts: [B(-1.6, 0, -1.6, 1.6, 12, 1.6), B(-10, 10.4, -0.8, 10, 12, 0.8), B(-0.8, 10.4, -10, 0.8, 12, -0.8)] },
+  pillarX4:   { label: 'Pilier à 4 bras', parts: [B(-1.6, 0, -1.6, 1.6, 12, 1.6), B(-10, 10.4, -0.8, 10, 12, 0.8), B(-0.8, 10.4, -10, 0.8, 12, 10)] },
+  // PROTOTYPE « élan » (2) : blocs DE GRILLE : à la taille de la case (CELL) et du niveau (LEVEL_H), à poser avec l'accrochage « Case » ; ils s'empilent et
+  // s'assemblent comme des pièces (l'échelle ×2 en fait des blocs de 2 cases sur 2 niveaux). Dessus roulable, côtés pleins.
+  gBlock:     { label: 'Bloc de grille', parts: [B(-CELL / 2, 0, -CELL / 2, CELL / 2, LEVEL_H, CELL / 2)] },
+  gHalf:      { label: 'Demi-bloc (½ niveau)', parts: [B(-CELL / 2, 0, -CELL / 2, CELL / 2, LEVEL_H / 2, CELL / 2)] },
+  gSide:      { label: 'Demi-bloc (½ case)', parts: [B(0, 0, -CELL / 2, CELL / 2, LEVEL_H, CELL / 2)] },
+  gQuarter:   { label: 'Quart de bloc', parts: [B(0, 0, -CELL / 2, CELL / 2, LEVEL_H, 0)] },
+  gSlope:     { label: 'Bloc en pente', parts: [RAMP(-CELL / 2, 0, -CELL / 2, CELL / 2, LEVEL_H, CELL / 2)] },
+  gSlope2:    { label: 'Bloc en pente raide', parts: [RAMP(-CELL / 2, 0, -CELL / 2, CELL / 2, 2 * LEVEL_H, CELL / 2)] },
+  gCornerO:   { label: 'Bloc en pente · coin extérieur', parts: [CORN('cornO', -CELL / 2, 0, -CELL / 2, CELL / 2, LEVEL_H, CELL / 2)] },
+  gCornerI:   { label: 'Bloc en pente · coin intérieur', parts: [CORN('cornI', -CELL / 2, 0, -CELL / 2, CELL / 2, LEVEL_H, CELL / 2)] },
 };
 export const SOLID_IDS = Object.keys(SOLIDS);
 export const isSolid = (k) => !!SOLIDS[k];
@@ -126,6 +144,7 @@ function slopeOf(p) {
   const [x0, y0, z0, x1, y1, z1] = p.b;
   if (p.t === 'ramp') return Math.abs((y1 - y0) / (z1 - z0));
   if (p.t === 'pyr') return Math.max((y1 - y0) / ((x1 - x0) / 2), (y1 - y0) / ((z1 - z0) / 2));
+  if (p.t === 'cornO' || p.t === 'cornI') return Math.max((y1 - y0) / (x1 - x0), (y1 - y0) / (z1 - z0));
   return 0;
 }
 
@@ -152,6 +171,11 @@ export function partTop(p, x, z) {
     const m = ux > uz ? ux : uz;
     return y0 + (y1 - y0) * (1 - (m > 1 ? 1 : m));
   }
+  if (p.t === 'cornO' || p.t === 'cornI') {
+    let u = (x - x0) / (x1 - x0), w = (z1 - z) / (z1 - z0);
+    u = u < 0 ? 0 : u > 1 ? 1 : u; w = w < 0 ? 0 : w > 1 ? 1 : w;
+    return y0 + (y1 - y0) * (p.t === 'cornO' ? (u < w ? u : w) : (u > w ? u : w));
+  }
   return y1;
 }
 
@@ -166,6 +190,11 @@ function partNormal(p, x, z, out) {
     const hx = (x1 - x0) / 2, hz = (z1 - z0) / 2, ux = (x - (x0 + hx)) / hx, uz = (z - (z0 + hz)) / hz, H = y1 - y0;
     if (Math.abs(ux) > Math.abs(uz)) { const k = H / hx, l = Math.sqrt(1 + k * k); out.x = (ux > 0 ? k : -k) / l; out.y = 1 / l; }
     else { const k = H / hz, l = Math.sqrt(1 + k * k); out.z = (uz > 0 ? k : -k) / l; out.y = 1 / l; }
+  } else if (p.t === 'cornO' || p.t === 'cornI') {
+    // Le dessus monte vers +x (pente selon u) ou vers −z (pente selon w), selon la moitié de la case où l'on est.
+    const u = (x - x0) / (x1 - x0), w = (z1 - z) / (z1 - z0), H = y1 - y0;
+    if ((u < w) === (p.t === 'cornO')) { const k = H / (x1 - x0), l = Math.sqrt(1 + k * k); out.x = -k / l; out.y = 1 / l; }
+    else { const k = H / (z1 - z0), l = Math.sqrt(1 + k * k); out.z = k / l; out.y = 1 / l; }
   }
   return out;
 }

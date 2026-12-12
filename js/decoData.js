@@ -36,6 +36,9 @@ export const DECO_ORDER = [
   'pillar', 'pillarBase', 'pillarThin', 'beam', 'beamL', 'beamT', 'beamX', 'beamPost', 'gantry',
   // 0.9.69 : solides : murs pleins et blocs pleins
   'wallS', 'wallSLow', 'wallSL', 'wallST', 'wallSX', 'wallSC', 'block', 'slab', 'wedge', 'wedgeSteep', 'pyramidS', 'archS',
+  // PROTOTYPE « élan » (2) : piliers à embranchements, puis blocs de grille (à la taille de la case et du niveau)
+  'pillarY', 'pillarT3', 'pillarX4',
+  'gBlock', 'gHalf', 'gSide', 'gQuarter', 'gSlope', 'gSlope2', 'gCornerO', 'gCornerI',
 ];
 
 // Décorations qui éclairent vraiment la scène (PointLight / SpotLight). La couleur de l'objet (index ou #rrggbb) donne celle de la lumière.
@@ -124,6 +127,10 @@ const BASE = [
     ['beamL', 'Poutre en L', '┗'], ['beamT', 'Poutre en T', '┳'], ['beamX', 'Poutre en croix', '╋'], ['beamPost', 'Potence', '┏'],
     ['gantry', 'Portique en poutres', '⛩'],
   ]],
+  // PROTOTYPE « élan » (2) : piliers dont les bras portent la route
+  ['pillarsArm', 'Piliers à bras', [
+    ['pillarY', 'Pilier à 2 bras', 'Y'], ['pillarT3', 'Pilier à 3 bras', '┯'], ['pillarX4', 'Pilier à 4 bras', '╋'],
+  ]],
   ['wallsS', 'Murs pleins', [
     ['wallS', 'Mur plein', '🧱'], ['wallSLow', 'Muret plein', '▭'], ['wallSL', 'Mur plein en L', '└'], ['wallST', 'Mur plein en T', '┴'],
     ['wallSX', 'Mur plein en croix', '┼'], ['wallSC', 'Mur plein courbe', '◜'],
@@ -131,6 +138,11 @@ const BASE = [
   ['blocks', 'Blocs pleins', [
     ['block', 'Bloc', '■'], ['slab', 'Dalle', '▰'], ['wedge', 'Cale', '◢'], ['wedgeSteep', 'Cale raide', '◣'],
     ['pyramidS', 'Pyramide pleine', '▲'], ['archS', 'Arche pleine', '⌂'],
+  ]],
+  // PROTOTYPE « élan » (2) : blocs à la taille de la grille (accrochage « Case »), qui s'empilent et s'assemblent comme des pièces
+  ['gridBlocks', 'Blocs de grille', [
+    ['gBlock', 'Bloc de grille', '■'], ['gHalf', 'Demi-bloc (½ niveau)', '▃'], ['gSide', 'Demi-bloc (½ case)', '▌'], ['gQuarter', 'Quart de bloc', '▗'],
+    ['gSlope', 'Bloc en pente', '◢'], ['gSlope2', 'Bloc en pente raide', '◢'], ['gCornerO', 'Coin de pente extérieur', '◥'], ['gCornerI', 'Coin de pente intérieur', '◤'],
   ]],
   ['obstacles', 'Obstacles', [
     ['spikes', 'Piques', '🔱'], ['spikesPop', 'Piques escamotables', '⏫'], ['pendulum', 'Boule balancier', '🔴'], ['hammer', 'Marteau tournant', '🔨'],

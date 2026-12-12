@@ -197,7 +197,7 @@ export function pasteClip(track, clip, cx, cz, level, ok = null) {
 // Renvoie { dx, dz, dl } ou null s'il n'y a aucune place. Ne modifie PAS le circuit.
 export function findDuplicateSpot(track, rect, tiles) {
   const w = rect.x1 - rect.x0 + 1, h = rect.z1 - rect.z0 + 1;
-  const src = tiles.filter((t) => t.t !== 'start');
+  const src = tiles.filter((t) => PIECES[t.t].special !== 'start');
   const flat = [[w, 0], [0, h], [-w, 0], [0, -h]];
   const tries = [];
   for (const dl of [0, 1, -1]) for (const [dx, dz] of flat) tries.push({ dx, dz, dl });
@@ -210,7 +210,7 @@ export function findDuplicateSpot(track, rect, tiles) {
 }
 
 // Ce qui SERA copié : les pièces sauf le départ (un seul par circuit) et toutes les décorations. Une sélection réduite au départ ne contient donc RIEN à copier.
-export const duplicable = (tiles, decos) => ({ tiles: tiles.filter((t) => t.t !== 'start'), decos: decos.slice(), skippedStart: tiles.filter((t) => t.t === 'start').length });
+export const duplicable = (tiles, decos) => ({ tiles: tiles.filter((t) => PIECES[t.t].special !== 'start'), decos: decos.slice(), skippedStart: tiles.filter((t) => PIECES[t.t].special === 'start').length });
 
 // Pose les copies à (dx, dz, dl). TOUT OU RIEN : si une copie est refusée (limite de décorations, de pièces perso), tout ce qui vient d'être posé est retiré et le circuit
 // revient exactement comme avant. Renvoie { ok, tiles, decos, skippedStart, reason } ; `ok` n'est vrai que si au moins un objet a réellement été créé.

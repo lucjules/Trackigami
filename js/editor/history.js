@@ -40,7 +40,7 @@ export const historyMethods = {
   // (0.12.0 : un départ seul MAIS des réglages, une logique, des déclencheurs ou une description : c'est déjà du travail, il s'enregistre)
   _isTrivial() {
     const t = this.track;
-    return !this.entryId && !t.decos.length && t.tiles.every((x) => x.t === 'start') && !t.lg && !(t.scripts && t.scripts.length) && !t.desc
+    return !this.entryId && !t.decos.length && t.tiles.every((x) => PIECES[x.t].special === 'start') && !t.lg && !(t.scripts && t.scripts.length) && !t.desc
       && JSON.stringify(t.rulesState()) === JSON.stringify(new Track('').rulesState());
   },
   // Enregistrement automatique quand on quitte l'éditeur, qu'on ouvre un autre circuit ou qu'on en commence un nouveau : avant 0.12.0, « Retour » ne gardait le travail que dans

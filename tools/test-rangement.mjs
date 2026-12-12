@@ -50,7 +50,7 @@ test('décors : cinq familles ; chaque catégorie dans une seule ; les solides (
   const cats = DECO_FAMS.flatMap((f) => f.cats);
   assert.equal(new Set(cats).size, cats.length);
   assert.deepEqual([...cats].sort(), Object.keys(DECO_CATS).sort());
-  assert.deepEqual(DECO_FAMS.find((f) => f.id === 'solid').cats, ['struct', 'wallsS', 'blocks', 'obstacles']);
+  assert.deepEqual(DECO_FAMS.find((f) => f.id === 'solid').cats, ['struct', 'pillarsArm', 'wallsS', 'blocks', 'gridBlocks', 'obstacles']);      // (PROTOTYPE « élan » (2) : piliers à bras, blocs de grille)
 });
 
 test('« Remplir » est l’interrupteur de CHAQUE outil : celui des pièces ne déteint pas sur la peinture, et inversement', () => {

@@ -3,6 +3,8 @@
 > **Prototype jetable, à ne pas fusionner tel quel.** Branche `claude/happy-bardeen-ct0s95`, à partir de la version 0.36.0.
 > Il casse volontairement l'empreinte physique, le corpus de compatibilité et une partie des tests (voir « Ce qui casse »).
 > Le but est de **voir et sentir** la direction, pas de livrer une version.
+>
+> **Deuxième étape** : les pièces qui manquaient encore et trois circuits originaux : [PROTOTYPE-ELAN-PIECES.md](PROTOTYPE-ELAN-PIECES.md).
 
 Ce prototype rapproche le jeu du jeu de référence dont il s'inspire, sans en reprendre le code, les modèles, les circuits ni les réglages chiffrés. Toutes les valeurs ci-dessous sont celles de Trackigami.
 
@@ -189,7 +191,7 @@ Les objectifs et médailles des circuits (« moins de 50,5 s »…) sont devenus
 - **Circuits officiels** : 14 à reprendre, les autres à re-régler (temps, objectifs, médailles, fantômes).
 - **Circuits des joueurs** : ils s'ouvrent, mais à la nouvelle échelle et vitesse. Les sauts longs et les enchaînements serrés peuvent ne plus passer.
 - **Libellés de taille** dans l'éditeur (« 24 m », « 56 m », « 12 m ») et quelques commentaires (« case de 32 m ») encore aux anciennes valeurs.
-- **Icônes** des pentes de terrain : génériques (un carré) dans la palette.
+- **Icônes** des pentes de terrain : génériques (un carré) dans la palette (corrigé dans la deuxième étape).
 - **Captures** : faites avec un rendu logiciel (sans carte graphique), donc sans ombres et avec un ciel simplifié. En jeu, c'est plus joli.
 
 ---

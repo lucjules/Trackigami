@@ -13,7 +13,7 @@
 // Un ruban peut avoir une section courbe : kc (courbure transversale), hw (demi-largeur
 // mesurée le long de la section) et wrap (section fermée : on peut en faire le tour).
 import { CELL, HALF, LEVEL_H, ROAD_HALF, ROAD_TOP } from './constants.js';
-import { PIECES, baseY, arcParams, sbendPoint, localToWorld, isOriented, oriAngle, rollOfO, rollFitHook, MAX_O, profH, profD } from './pieces.js';
+import { lineOff, PIECES, baseY, arcParams, sbendPoint, localToWorld, isOriented, oriAngle, rollOfO, rollFitHook, MAX_O, profH, profD } from './pieces.js';
 import { dcos, dsin, hypot2, hypot3 } from './dmath.js';
 
 const smooth = (u) => u * u * (3 - 2 * u);
@@ -454,7 +454,7 @@ function centerlineLocal(tile, n) {
     const rise = p.rise * LEVEL_H;
     for (let i = 0; i <= n; i++) {
       const t = i / n;
-      pts.push([0, base + rise * profH(p, t), half - 2 * half * t, 0]);
+      pts.push([lineOff(p, t), base + rise * profH(p, t), half - 2 * half * t, 0]);
     }
   }
   // Pièce à l'envers : géométrie retournée autour de son niveau.

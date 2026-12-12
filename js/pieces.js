@@ -54,6 +54,9 @@ export const PIECES = {
   corkL:      { label: 'Tire-bouchon ↺', kind: 'ribbon', size: 2, rise: 0, clearance: 4, mirror: -1 },
   fork:       { label: 'Bifurcation ⑂→', kind: 'fork', size: 2, rise: 0, mirror: 1 },
   forkL:      { label: 'Bifurcation ←⑂', kind: 'fork', size: 2, rise: 0, mirror: -1 },
+  // PROTOTYPE « élan » (2) : bifurcation LONGUE (3×3) : la voie déportée s'écarte d'une colonne sur trois cases (plus douce, se prend plus vite).
+  forkLong:   { label: 'Bifurcation longue ⑂→', kind: 'fork', size: 3, rise: 0, mirror: 1 },
+  forkLongL:  { label: 'Bifurcation longue ←⑂', kind: 'fork', size: 3, rise: 0, mirror: -1 },
   ring:       { label: 'Anneau turbo', kind: 'ring', size: 1, rise: 0, clearance: 2 },
   cpRing:     { label: 'Checkpoint aérien', kind: 'ring', size: 1, rise: 0, clearance: 2, special: 'checkpoint' },
   cpCurve:    { label: 'Checkpoint en virage', kind: 'arc', size: 1, rise: 0, clearance: 1, special: 'checkpoint' },
@@ -89,6 +92,15 @@ export const PIECES = {
   narrowIn:   { label: 'Rétrécissement', kind: 'line', size: 1, rise: 0, hw: [12, 6] },
   wideIn:     { label: 'Élargissement', kind: 'line', size: 3, rise: 0, hw: [12, 28] },
   wide:       { label: 'Route large', kind: 'line', size: 3, rise: 0, hw: [28, 28] },
+  // PROTOTYPE « élan » (2) : élargissement DÉCALÉ : on entre par la colonne de gauche (→) ou de droite (←) de la pièce et l'on en sort en route large centrée :
+  // la route s'élargit surtout d'un côté. off : position de l'axe en cases (entrée, sortie).
+  wideInR:    { label: 'Élargissement décalé →', kind: 'line', size: 3, rise: 0, hw: [12, 28], off: [-1, 0] },
+  wideInL:    { label: 'Élargissement décalé ←', kind: 'line', size: 3, rise: 0, hw: [12, 28], off: [1, 0] },
+  // PROTOTYPE « élan » (2) : départ et arrivée en route large, et posés sur une zone (toute la dalle est la ligne).
+  startW:     { label: 'Départ large', kind: 'line', size: 3, rise: 0, hw: [28, 28], special: 'start', clearance: 1 },
+  finishW:    { label: 'Arrivée large', kind: 'line', size: 3, rise: 0, hw: [28, 28], special: 'finish', clearance: 1 },
+  startZ:     { label: 'Départ sur zone', kind: 'area', size: 1, rise: 0, special: 'start', clearance: 1 },
+  finishZ:    { label: 'Arrivée sur zone', kind: 'area', size: 1, rise: 0, special: 'finish', clearance: 1 },
   // 0.9.71 : carrefours au même niveau (arms : bras de route présents, repère local : N = avant (−z), S = arrière (+z, l'entrée), E = droite, W = gauche).
   // La chaussée est l'union du carré central et des bras (voir junctionSample) ; les bordures suivent tout son contour.
   cross:      { label: 'Croisement', kind: 'junction', size: 1, rise: 0, arms: 'NSEW' },
@@ -314,6 +326,41 @@ for (const S of [1, 2]) {
     TERRAIN_IDS.push(id);
   }
 }
+// PROTOTYPE « élan » (2) : demi-pentes en diagonale. Même profil que la pente (S·w), mais l'emprise est un TRIANGLE (la case coupée en diagonale) :
+// elles bordent une zone en pente d'un contour à 45°, comme la plaque triangle borde une zone plate. B = bord bas entier, H = bord haut entier ; L / R = côté gardé.
+for (const S of [1, 2]) {
+  for (const [f, lab] of [['dBL', 'bas, gauche'], ['dBR', 'bas, droite'], ['dHL', 'haut, gauche'], ['dHR', 'haut, droite']]) {
+    const id = 'tdg' + f.slice(1) + S;
+    PIECES[id] = { label: `Demi-pente en diagonale (${lab}) · ${S}`, kind: 'area', size: 1, rise: S, terrain: f, slopeS: S, edgeMask: { dBL: 12, dBR: 6, dHL: 9, dHR: 3 }[f] };
+    TERRAIN_IDS.push(id);
+  }
+}
+// PROTOTYPE « élan » (2) : quart de tube de zone : arc de cercle qui monte de QP_RISE niveaux sur une case, de plat à ~77° au bord haut. Le coin intérieur est une
+// cuvette (le profil tourne autour du coin bas), le coin extérieur un dôme arrondi. Posé face à une pente, c'est un demi-tube géant.
+export const QP_RISE = 4;
+for (const [id, f, lab] of [['tqp', 'qp', 'Quart de tube'], ['tqpo', 'qpo', 'Quart de tube · coin extérieur'], ['tqpi', 'qpi', 'Quart de tube · coin intérieur']]) {
+  PIECES[id] = { label: lab, kind: 'area', size: 1, rise: QP_RISE, terrain: f, slopeS: QP_RISE };
+  TERRAIN_IDS.push(id);
+}
+// Profil du quart de tube (en niveaux) et sa dérivée, t ∈ [0, 1] le long de la case.
+const QP_TAU = (QP_RISE * LEVEL_H) / CELL, QP_RC = (CELL * (1 + QP_TAU * QP_TAU)) / (2 * QP_TAU);
+function qpF(t, o) {
+  const x = t * CELL, r = Math.sqrt(QP_RC * QP_RC - x * x);
+  o.f = (QP_RC - r) / LEVEL_H; o.d = (x * CELL) / r / LEVEL_H;
+  return o;
+}
+const QF = { f: 0, d: 0 };
+// Emprise d'une pente de terrain (les demi-pentes en diagonale n'en couvrent que la moitié).
+export function terrainIn(p, u, w) {
+  const e = 1e-6;
+  switch (p.terrain) {
+    case 'dBL': return u + w <= 1 + e;
+    case 'dBR': return u >= w - e;
+    case 'dHL': return u <= w + e;
+    case 'dHR': return u + w >= 1 - e;
+    default: return true;
+  }
+}
 // Hauteur (en niveaux) et dérivées d'une pente de terrain au point (u, w).
 export function terrainH(p, u, w, out) {
   u = u < 0 ? 0 : u > 1 ? 1 : u; w = w < 0 ? 0 : w > 1 ? 1 : w;
@@ -323,7 +370,23 @@ export function terrainH(p, u, w, out) {
     case 'in': out.H = (S / 2) * w * w; out.Hu = 0; out.Hw = S * w; break;
     case 'out': out.H = S * (w - (w * w) / 2); out.Hu = 0; out.Hw = S * (1 - w); break;
     case 'outer': if (u < w) { out.H = S * u; out.Hu = S; out.Hw = 0; } else { out.H = S * w; out.Hu = 0; out.Hw = S; } break;
-    default: if (u > w) { out.H = S * u; out.Hu = S; out.Hw = 0; } else { out.H = S * w; out.Hu = 0; out.Hw = S; } break;
+    case 'inner': if (u > w) { out.H = S * u; out.Hu = S; out.Hw = 0; } else { out.H = S * w; out.Hu = 0; out.Hw = S; } break;
+    case 'qp': qpF(w, QF); out.H = QF.f; out.Hu = 0; out.Hw = QF.d; break;
+    case 'qpi': {      // cuvette : le profil tourne autour du coin bas (u = w = 0)
+      const r = Math.sqrt(u * u + w * w);
+      if (r >= 1) { out.H = QP_RISE; out.Hu = 0; out.Hw = 0; break; }
+      qpF(r, QF); out.H = QF.f;
+      out.Hu = r > 1e-9 ? (QF.d * u) / r : 0; out.Hw = r > 1e-9 ? (QF.d * w) / r : 0;
+      break;
+    }
+    case 'qpo': {      // dôme : le profil tourne autour du coin haut (u = w = 1)
+      const a = 1 - u, b = 1 - w, q = Math.sqrt(a * a + b * b), r = 1 - q;
+      if (r <= 0) { out.H = 0; out.Hu = 0; out.Hw = 0; break; }
+      qpF(r, QF); out.H = QF.f;
+      out.Hu = q > 1e-9 ? (QF.d * a) / q : 0; out.Hw = q > 1e-9 ? (QF.d * b) / q : 0;
+      break;
+    }
+    default: out.H = S * w; out.Hu = 0; out.Hw = S; break;      // demi-pentes en diagonale : le profil de la pente
   }
   return out;
 }
@@ -380,6 +443,7 @@ export const PIECE_ORDER = [
   ...FAMILY12_IDS,
   // PROTOTYPE « élan » : pentes de terrain
   ...TERRAIN_IDS,
+  'startW', 'finishW', 'startZ', 'finishZ', 'wideInR', 'wideInL', 'forkLong', 'forkLongL',      // PROTOTYPE « élan » (2)
 ];
 
 // Revêtements. def/min/max : paramètre en % (intensité). inv : autorisé à l'envers.
@@ -787,6 +851,7 @@ export function sampleLocal(tile, lx, lz, out) {
     // PROTOTYPE : pente de terrain (voir terrainH) : la dalle entière porte la voiture, son altitude et sa normale suivent la forme.
     const L = 2 * half, R = LEVEL_H;
     terrainH(p, (lx + half) / L, (half - lz) / L, TH);
+    if (out.inFootprint && !terrainIn(p, (lx + half) / L, (half - lz) / L)) out.inFootprint = false;
     out.h = base + R * TH.H;
     const dx = (R * TH.Hu) / L, dz = -(R * TH.Hw) / L, inv = 1 / Math.sqrt(1 + dx * dx + dz * dz);
     out.nx = -dx * inv; out.ny = inv; out.nz = -dz * inv;
@@ -814,7 +879,7 @@ export function sampleLocal(tile, lx, lz, out) {
 // Branche A : tout droit. Branche B : glisse d'une colonne (S doux) vers l'autre côté.
 const smoothF = (t) => t * t * (3 - 2 * t);
 export function forkBranchX(p, t, branch) {
-  const x0 = -p.mirror * HALF;
+  const x0 = -p.mirror * HALF * (p.size - 1);      // (voie directe dans la colonne extérieure : ½ case pour la 2×2, une case pour la longue)
   return branch === 0 ? x0 : x0 + p.mirror * CELL * smoothF(t);
 }
 // Écart entre les deux lignes centrales à l'avancée t.
@@ -934,7 +999,7 @@ export function plateEdges(p) {
   return e;
 }
 // Masque « tous les bords » d'une plaque.
-export const plateAllEdges = (p) => (1 << plateEdges(p).length) - 1;
+export const plateAllEdges = (p) => ((1 << plateEdges(p).length) - 1) & (p.edgeMask ?? 15);      // (PROTOTYPE : une demi-pente en diagonale n'a que deux bords droits)
 
 // Distance d'un point au bord e, comptée vers l'intérieur de la plaque (négative dehors), sa normale intérieure (nx, nz) et `on` : le point est en face
 // du bord (à `slack` près), c'est-à-dire qu'il peut le toucher. Pour un arc : l'intérieur est du côté du centre.
@@ -973,6 +1038,8 @@ export function areaCentroid(p) {
 
 // ---- Largeur de route variable (0.9.70) -----------------------------------------------------------------------------------------------------
 // Demi-largeur de la chaussée à l'avancée t (0 entrée, 1 sortie) ; ROAD_HALF (12 m) pour toutes les autres pièces.
+// PROTOTYPE « élan » (2) : décalage latéral de l'axe d'une route (m, repère local), t ∈ [0, 1] le long de la pièce.
+export const lineOff = (p, t) => (p.off ? CELL * (p.off[0] + (p.off[1] - p.off[0]) * (t < 0 ? 0 : t > 1 ? 1 : t)) : 0);
 export function roadHalf(p, t) {
   if (!p.hw) return ROAD_HALF;
   return p.hw[0] + (p.hw[1] - p.hw[0]) * (t < 0 ? 0 : t > 1 ? 1 : t);
@@ -982,10 +1049,13 @@ export function roadHalf(p, t) {
 // cas particulier ; le gradient reste unitaire (la normale du bord). Au milieu d'une route large, d vaut 0 ; d'une route étroite, il saute de ±(12 − 6) :
 // sans effet, seul le bord compte.
 function widthRemap(p, lx, lz, half, out) {
-  const w0 = p.hw[0], w1 = p.hw[1], k = (w1 - w0) / (2 * half);       // la demi-largeur croît de k par mètre d'avancée (vers −z)
+  const w0 = p.hw[0], w1 = p.hw[1];
   let t = (half - lz) / (2 * half);
   t = t < 0 ? 0 : t > 1 ? 1 : t;
-  const hw = w0 + (w1 - w0) * t, c = 1 / Math.sqrt(1 + k * k), sg = lx >= 0 ? 1 : -1;
+  // PROTOTYPE « élan » (2) : axe décalé (élargissement décalé) : chaque bord a sa propre pente k (la demi-largeur vue de ce côté croît de k par mètre).
+  const o0 = p.off ? p.off[0] * CELL : 0, o1 = p.off ? p.off[1] * CELL : 0, oc = o0 + (o1 - o0) * t;
+  const sg = lx - oc >= 0 ? 1 : -1, k = (w1 - w0 + sg * (o1 - o0)) / (2 * half);
+  const hw = sg * oc + w0 + (w1 - w0) * t, c = 1 / Math.sqrt(1 + k * k);
   const e = (sg * lx - hw) * c;
   const d = ROAD_HALF + e;
   out.d = d > 0 ? sg * d : 0;

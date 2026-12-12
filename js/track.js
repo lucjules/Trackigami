@@ -273,7 +273,7 @@ export class Track {
   }
 
   get startTile() {
-    return this.tiles.find((t) => t.t === 'start') || null;
+    return this.tiles.find((t) => PIECES[t.t].special === 'start') || null;      // (PROTOTYPE : départ large ou sur zone)
   }
 
   count(type) {
@@ -285,10 +285,10 @@ export class Track {
   // test : lancement d'un essai depuis l'éditeur ; l'arrivée n'est alors pas obligatoire (on roule librement).
   validate({ test = false } = {}) {
     const errors = [];
-    const starts = this.count('start');
+    const starts = this.tiles.filter((t) => PIECES[t.t].special === 'start').length;
     if (starts === 0) errors.push('Il faut une pièce « Départ ».');
     if (starts > 1) errors.push('Il ne peut y avoir qu’un seul départ.');
-    if (!test && this.count('finish') === 0) errors.push('Il faut au moins une pièce « Arrivée ».');
+    if (!test && !this.tiles.some((t) => PIECES[t.t].special === 'finish')) errors.push('Il faut au moins une pièce « Arrivée ».');
     return errors;
   }
 

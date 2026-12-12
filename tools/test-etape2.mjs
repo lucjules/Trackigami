@@ -151,7 +151,7 @@ console.log('G. Blocs pleins');
 test('six blocs à la suite (index 335 à 340), catégorie « Blocs pleins »', () => {
   assert.deepEqual(DECO_ORDER.slice(335, 341), BLOCKS);
   assert.deepEqual(DECO_CATS.blocks.kinds, BLOCKS);
-  assert.deepEqual(SOLID_IDS.slice(9), [...WALLS, ...BLOCKS]);
+  assert.deepEqual(SOLID_IDS.slice(9, 9 + WALLS.length + BLOCKS.length), [...WALLS, ...BLOCKS]);      // (d'autres solides peuvent suivre : PROTOTYPE « élan » (2))
 });
 test('un bloc ou une dalle (1,2 m : plus haut qu’une marche) arrêtent la voiture ; sous l’arche pleine elle passe sans rien toucher', () => {
   for (const k of ['block', 'slab']) { const S = runTrack(road({ k, y: 0.4 })); assert.ok(S.ok && S.wallHits >= 1 && S.time > free.time + 2, k); }

@@ -779,6 +779,7 @@ const SOLID_COL = {
   pillar: '#9aa0b8', pillarBase: '#9aa0b8', pillarThin: '#c9ccd8', beam: '#8d93ad', beamL: '#8d93ad', beamT: '#8d93ad', beamX: '#8d93ad', beamPost: '#8d93ad', gantry: '#ffbf3c',
   wallS: '#b9bdd0', wallSLow: '#b9bdd0', wallSL: '#b9bdd0', wallST: '#b9bdd0', wallSX: '#b9bdd0', wallSC: '#b9bdd0',
   block: '#8f7cff', slab: '#6e7398', wedge: '#ffbf3c', wedgeSteep: '#ff8c42', pyramidS: '#d8a476', archS: '#9aa0b8',
+  gBlock: '#7d86b8', gHalf: '#8f97c4', gSide: '#7d86b8', gQuarter: '#8f97c4', gSlope: '#ffbf3c', gSlope2: '#ff8c42', gCornerO: '#ffd36b', gCornerI: '#ffa95c',
 };
 // Pavé tourné (pièce d'un solide avec son propre repère, ex. un tronçon de mur courbe) : 8 coins passés dans le repère du solide.
 function turnedBox(gb, p, col, top) {
@@ -803,6 +804,18 @@ function solidMesh(gb, glow, id, c) {
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, T = [cx, y1, cz];
       const q = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]];
       for (let i = 0; i < 4; i++) gb.tri(q[i], q[(i + 1) % 4], T, i % 2 ? col : '#c9a46a');
+    } else if (p.t === 'cornO' || p.t === 'cornI') {
+      // Coins de pente (PROTOTYPE « élan » (2)) : deux triangles de dessus (de part et d'autre de la diagonale SO–NE), faces latérales selon le profil.
+      const H = (u, w) => y0 + (y1 - y0) * (p.t === 'cornO' ? Math.min(u, w) : Math.max(u, w));
+      const P = (u, w) => [x0 + (x1 - x0) * u, H(u, w), z1 - (z1 - z0) * w], G = (u, w) => [x0 + (x1 - x0) * u, y0, z1 - (z1 - z0) * w];
+      gb.tri(P(0, 0), P(1, 0), P(1, 1), col); gb.tri(P(0, 0), P(1, 1), P(0, 1), col);
+      for (const [a, b] of [[[1, 0], [1, 1]], [[1, 1], [0, 1]], [[0, 1], [0, 0]], [[0, 0], [1, 0]]]) {
+        const ha = H(...a) - y0, hb = H(...b) - y0;
+        if (ha > 1e-6 && hb > 1e-6) gb.quad(G(...a), G(...b), P(...b), P(...a), '#6e7196');
+        else if (ha > 1e-6) gb.tri(G(...a), G(...b), P(...a), '#6e7196');
+        else if (hb > 1e-6) gb.tri(G(...a), G(...b), P(...b), '#6e7196');
+      }
+      gb.quad(G(0, 0), G(0, 1), G(1, 1), G(1, 0), DARK);
     } else if (p.f) turnedBox(gb, p, col, '#5a5e82');
     else gb.box(x0, y0, z0, x1, y1, z1, col);
   }

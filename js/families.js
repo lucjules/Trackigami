@@ -158,12 +158,21 @@ export const FAMILIES = {
   terrain: {
     label: 'Pente de terrain',
     hint: 'Grandes surfaces en pente, roulables partout et sans bordure : pose-les côte à côte pour bâtir une colline, un plateau ou une cuvette. Pied et haut de pente adoucissent le raccord avec le plat.',
-    icon: 'platform',
+    icon: 'tsl2',
     traits: [
-      { id: 'forme', label: 'Forme', values: [['ramp', 'Pente'], ['in', 'Pied (plat → pente)'], ['out', 'Haut (pente → plat)'], ['outer', 'Coin extérieur'], ['inner', 'Coin intérieur']] },
+      { id: 'forme', label: 'Forme', values: [['ramp', 'Pente'], ['in', 'Pied (plat → pente)'], ['out', 'Haut (pente → plat)'], ['outer', 'Coin extérieur'], ['inner', 'Coin intérieur'],
+        ['dBL', 'Demi-pente ◣ (bas, gauche)'], ['dBR', 'Demi-pente ◢ (bas, droite)'], ['dHL', 'Demi-pente ◤ (haut, gauche)'], ['dHR', 'Demi-pente ◥ (haut, droite)']] },
       { id: 'incl', label: 'Inclinaison', values: [['1', '1 (douce)'], ['2', '2 (raide)']] },
     ],
-    members: Object.fromEntries([1, 2].flatMap((S) => [['tsl', 'ramp'], ['tin', 'in'], ['tout', 'out'], ['tcx', 'outer'], ['tcv', 'inner']].map(([pre, f]) => [pre + S, { forme: f, incl: String(S) }]))),
+    members: Object.fromEntries([1, 2].flatMap((S) => [['tsl', 'ramp'], ['tin', 'in'], ['tout', 'out'], ['tcx', 'outer'], ['tcv', 'inner'], ['tdgBL', 'dBL'], ['tdgBR', 'dBR'], ['tdgHL', 'dHL'], ['tdgHR', 'dHR']].map(([pre, f]) => [pre + S, { forme: f, incl: String(S) }]))),
+  },
+  // PROTOTYPE « élan » (2) : quart de tube de zone (monte de 4 niveaux sur une case, jusqu'à ~77°).
+  quarttube: {
+    label: 'Quart de tube',
+    hint: 'Zone qui se relève presque à la verticale (4 niveaux sur une case). La voiture y monte, s’envole et retombe dedans. Coin intérieur : cuvette ; coin extérieur : dôme arrondi. Face à face, deux rangées font un demi-tube géant.',
+    icon: 'tqp',
+    traits: [{ id: 'forme', label: 'Forme', values: [['qp', 'Droit'], ['qpi', 'Coin intérieur (cuvette)'], ['qpo', 'Coin extérieur (dôme)']] }],
+    members: { tqp: { forme: 'qp' }, tqpi: { forme: 'qpi' }, tqpo: { forme: 'qpo' } },
   },
   // 0.9.70 : largeur de la route. 0.12.0 : la largeur est une caractéristique de la ligne droite, de la courbe et du virage ; cette famille ne garde que les
   // raccords en biais entre largeurs (posés à l'envers, ils font l'inverse), et gagne celui qui manquait, de l'étroite à la large.
@@ -171,8 +180,8 @@ export const FAMILIES = {
     label: 'Changement de largeur',
     hint: 'Raccords en biais entre deux largeurs de route. Tourné d’un demi-tour, un rétrécissement élargit (et inversement).',
     icon: 'narrow',
-    traits: [{ id: 'w', label: 'Raccord', values: [['ni', 'Normale → étroite (24 → 12 m)'], ['wi', 'Normale → large (24 → 56 m)'], ['nw', 'Étroite → large (12 → 56 m)']] }],
-    members: { narrowIn: { w: 'ni' }, wideIn: { w: 'wi' }, wideInN: { w: 'nw' } },
+    traits: [{ id: 'w', label: 'Raccord', values: [['ni', 'Normale → étroite (24 → 12 m)'], ['wi', 'Normale → large (24 → 56 m)'], ['nw', 'Étroite → large (12 → 56 m)'], ['wr', 'Normale → large, décalé →'], ['wl', 'Normale → large, décalé ←']] }],
+    members: { narrowIn: { w: 'ni' }, wideIn: { w: 'wi' }, wideInN: { w: 'nw' }, wideInR: { w: 'wr' }, wideInL: { w: 'wl' } },
   },
   // 0.9.71 : carrefours au même niveau : croisement (4 bras) ou T (3 bras ; la pièce tourne pour mettre la branche où l'on veut).
   carrefour: {
@@ -208,11 +217,11 @@ export const FAMILIES = {
     label: 'Bifurcation',
     hint: 'Une entrée et deux sorties ; tournée d’un demi-tour, deux entrées et une sortie. Voie directe et voie déportée, chacune avec son revêtement.',
     icon: 'fork',
-    traits: [{ id: 'dir', label: 'Voie déportée', values: [['R', 'À droite ⑂→'], ['L', 'À gauche ←⑂']] }],
-    members: { fork: { dir: 'R' }, forkL: { dir: 'L' } },
+    traits: [{ id: 'dir', label: 'Voie déportée', values: [['R', 'À droite ⑂→'], ['L', 'À gauche ←⑂']] }, { id: 'len', label: 'Longueur', values: [['2', 'Courte (2×2)'], ['3', 'Longue (3×3)']] }],
+    members: { fork: { dir: 'R', len: '2' }, forkL: { dir: 'L', len: '2' }, forkLong: { dir: 'R', len: '3' }, forkLongL: { dir: 'L', len: '3' } },
   },
 };
-export const FAMILY_ORDER = ['straight', 'turn', 'chicane', 'courbe', 'largeur', 'roll', 'loop', 'vertical', 'cork', 'tube', 'fork', 'plaque', 'terrain', 'carrefour'];
+export const FAMILY_ORDER = ['straight', 'turn', 'chicane', 'courbe', 'largeur', 'roll', 'loop', 'vertical', 'cork', 'tube', 'fork', 'plaque', 'terrain', 'quarttube', 'carrefour'];
 
 // type concret -> { fam, traits }
 const BY_TYPE = new Map();

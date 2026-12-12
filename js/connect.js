@@ -68,7 +68,12 @@ export function endsTouch(e, f) {
 export function rollGap(e, f) {
   // Phase 3 : on compare les ROULIS (angle de la normale autour du sens de marche) quand les deux bouts en ont un, pas les normales brutes : une route en pente roulée de 45° a une normale
   // inclinée de l'angle de la pente par rapport à une route plate roulée de 45°, ce qui n'est pas un raccord manqué (la voiture suit la route, pas le sol).
-  const te = e.exit ? [e.dx, e.dy, e.dz] : [-e.dx, -e.dy, -e.dz], tf = f.entry ? [-f.dx, -f.dy, -f.dz] : [f.dx, f.dy, f.dz];
+  // Les deux roulis se mesurent autour du MÊME sens de marche (la tangente de f est orientée comme celle de e) : avant le prototype « élan » (2),
+  // deux sorties (ou deux entrées) tête-bêche, une pièce roulée parcourue à l'envers (virage sur le mur pris à gauche), comparaient des roulis mesurés dans
+  // deux sens opposés : mur gauche contre mur droit, alors que les normales coïncident et que la voiture passe.
+  const te = e.exit ? [e.dx, e.dy, e.dz] : [-e.dx, -e.dy, -e.dz];
+  const k = te[0] * f.dx + te[1] * f.dy + te[2] * f.dz < 0 ? -1 : 1;      // tangente de f orientée comme celle de e
+  const tf = [k * f.dx, k * f.dy, k * f.dz];
   const oe = orientationOf([e.nx, e.ny, e.nz], te), of = orientationOf([f.nx, f.ny, f.nz], tf);
   if (oe && of) { let d = Math.abs(oe.angle - of.angle); if (d > Math.PI) d = 2 * Math.PI - d; return d; }
   const d = e.nx * f.nx + e.ny * f.ny + e.nz * f.nz;
