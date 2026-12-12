@@ -22,10 +22,8 @@ But : faire le point sur **tout le projet** tel qu'il est aujourd'hui, d'un seul
 - Le cœur technique est remarquable. La physique est déterministe au bit près sur trois moteurs JavaScript, et chaque record est rejoué par le serveur. Le corpus de compatibilité et l'empreinte de 230 scénarios gardent l'existant.
 - **Le principal manque n'est pas technique : aucun humain n'a validé le jeu.** `docs/temps-humains.json` est vide pour les 84 circuits, et aucun circuit ne porte `medalsBy: 'humain'`. Toutes les médailles viennent du pilote automatique. Le protocole d'essais (`docs/ESSAIS.md`) est prêt depuis la 0.18, mais il n'a pas servi.
 - **L'exploitation a des trous visibles aujourd'hui** (constaté, section 4) :
-  - la surveillance quotidienne échoue chaque jour depuis le 2 décembre ;
-  - le dernier déploiement ordonné a échoué ;
-  - le message d'invitation des testeurs pointe vers une adresse qui renvoie 404.
-  Ces trois défauts ont la même cause : le dépôt a été renommé de *Copytrack* en *Trackigami*.
+  - la surveillance quotidienne échoue chaque jour depuis le 2 décembre, et le message d'invitation des testeurs pointe vers une adresse qui renvoie 404. Ces deux défauts ont la même cause : le dépôt a été renommé de *Copytrack* en *Trackigami*, et l'ancienne adresse du site est restée ;
+  - le dernier déploiement ordonné a échoué sur deux tests navigateur instables (délais dépassés), et le site est toujours publié « depuis une branche ».
 - **La suite de tests a un test qui dépend de la date** (`test-hub.mjs`, catégorie de saison) : il échoue cette semaine sans aucune modification du code (section 4.4).
 - **Le prochain grand chantier est la physique réaliste** (essai V0.1 en 0.36.0). C'est un projet de la taille du jeu entier (`docs/ANALYSE-PHYSIQUE.md`). Ses décisions de cadrage (section 8 de ce document-là) ne sont toujours pas prises.
 - **Recommandation** : avant d'engager la refonte de la physique, **réparer l'exploitation** (une demi-journée), **mener une vraie campagne d'essais humains** sur la physique actuelle, et **prendre les sept décisions** de la refonte. Le détail est en section 7.
