@@ -20,8 +20,8 @@ export const RIG = {
   leadMax: 0.30,           //   … plafonnée à ≈ 17°
   leadV0: 8, leadV1: 30,   //   … nulle sous 8 m/s, pleine à 30 m/s (108 km/h)
   lagComp: 0.0625,         // compense 75 % du retard du suivi horizontal (1 / 12 par seconde) : la caméra ne s'éloigne plus à mesure qu'on accélère
-  pullK: 0.02, pullMax: 1.6,   // recul de la caméra avec la vitesse (m par m/s, plafond) : avant 0,03 et 2,5
-  fovK: 0.2, fovMax: 14,       // ouverture du champ avec la vitesse (° par m/s, plafond) : avant 0,24 et 18
+  pullK: 0.012, pullMax: 1.2,  // PROTOTYPE « élan » (avant 0,02 et 1,6) : recul de la caméra avec la vitesse (m par m/s, plafond) : avant 0,03 et 2,5
+  fovK: 0.16, fovMax: 26,      // PROTOTYPE « élan » (avant 0,2 et 14) : ouverture du champ avec la vitesse (° par m/s, plafond) : avant 0,24 et 18
   slopeLook: 0.7, slopeMax: 0.45,  // la visée suit la pente de la route (part de la pente, plafond)
   airFrom: 0.12, airTo: 0.45,  // le saut commence à compter après 0,12 s en l'air, plein effet à 0,45 s
   aimMax: 0.55,            // part de la direction « zone de réception » mélangée à la visée normale

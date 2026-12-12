@@ -227,7 +227,7 @@ export const LIBRARY = [
   { id: 'roads', label: 'Routes', items: ['fam:straight', 'fam:turn', 'fam:chicane', 'fam:courbe', 'fam:largeur', 'fam:carrefour', 'fam:fork'] },
   { id: 'acro', label: 'Acrobaties', items: ['fam:roll', 'fam:loop', 'fam:vertical', 'fam:cork', 'twist'] },
   { id: 'tubes', label: 'Tubes', items: ['fam:tube'] },
-  { id: 'areas', label: 'Surfaces', items: ['fam:plaque'] },
+  { id: 'areas', label: 'Surfaces', items: ['fam:plaque', 'fam:terrain'] },
   { id: 'race', label: 'Course', items: ['start', 'finish', 'ring'] },
 ];
 // Décors : cinq familles au lieu de 35 catégories en ligne. Les SOLIDES (piliers, murs pleins, blocs, obstacles) comptent pour la course : à part.

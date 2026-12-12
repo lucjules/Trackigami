@@ -332,6 +332,21 @@ function platformAt(track, x, z, y) {
   return null;
 }
 const PL = { lx: 0, lz: 0 }, PS = {};
+// PROTOTYPE « élan » : une pente de terrain change d'altitude d'un bord à l'autre ; deux zones se rejoignent si leurs surfaces
+// se touchent au milieu du bord commun (à 1,2 m près), quel que soit leur niveau de base.
+function joinTerrain(track, t, i, j, join) {
+  if (i >= 0 && i < 1 && j >= 0 && j < 1) return;
+  const ex = (t.x + 0.5 + (i < 0 ? -0.5 : i >= 1 ? 0.5 : 0)) * CELL, ez = (t.z + 0.5 + (j < 0 ? -0.5 : j >= 1 ? 0.5 : 0)) * CELL;
+  const ix = ex - (i < 0 ? -0.05 : i >= 1 ? 0.05 : 0), iz = ez - (j < 0 ? -0.05 : j >= 1 ? 0.05 : 0);
+  toLocal(t, ix, iz, PL); sampleLocal(t, PL.lx, PL.lz, PS);
+  if (!PS.inFootprint) return;
+  const y = PS.h, ox = 2 * ex - ix, oz = 2 * ez - iz;
+  for (const n of track.tilesAt(Math.floor(ox / CELL), Math.floor(oz / CELL))) {
+    if (n === t || PIECES[n.t].kind !== 'area' || (!PIECES[n.t].terrain && !PIECES[t.t].terrain)) continue;
+    toLocal(n, ox, oz, PL); sampleLocal(n, PL.lx, PL.lz, PS);
+    if (PS.inFootprint && Math.abs(PS.h - y) < 1.2) join(t, n);
+  }
+}
 
 export function checkTrack(track) {
   const issues = [];
@@ -377,6 +392,7 @@ export function checkTrack(track) {
       if ((i >= 0 && i < P.size && j >= 0 && j < P.size) || ((i < 0 || i >= P.size) && (j < 0 || j >= P.size))) continue;
       const n = platformAt(track, (t.x + i + 0.5) * CELL, (t.z + j + 0.5) * CELL, baseY(t));
       if (n && n !== t) join(t, n);
+      if (P.size === 1) joinTerrain(track, t, i, j, join);      // PROTOTYPE : pentes de terrain (hauteur au bord)
     }
   }
   const glider = track.tiles.some((t) => t.s === 'glider');

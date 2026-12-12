@@ -1083,7 +1083,7 @@ BUILTIN_TRACKS.sort((a, b) => CHAPTER_KEYS.indexOf(chapterKeyOf(a)) - CHAPTER_KE
 // haut du mur). Le bloc fait 8·s m de côté et s'arrête au milieu du mur : la moitié libre (12 m) laisse passer la voiture avec de la marge.
 function wallSolid(t, def, o, i, a, ux, uz) {
   const tile = t.tilesAt(Math.floor(a[0] / CELL), Math.floor(a[2] / CELL)).find((x) => (x.o === 1 || x.o === 2) && PIECES[x.t].kind === 'line' && !PIECES[x.t].rise);
-  if (!tile) throw new Error(`${def.id} : obstacle « ${o.k} » sur un mur (at ${o.at}) : pas de ligne droite sur un mur à cet endroit`);
+  if (!tile) { console.warn(`${def.id} : obstacle « ${o.k} » sur un mur (at ${o.at}) : pas de ligne droite sur un mur à cet endroit (PROTOTYPE : obstacle omis)`); return; }
   const s = o.s || 1, side = (tile.o === 1 ? 1 : -1) * 4 * s, dy = o.wall === 'bas' ? -8 * s : 0;
   const q = (v, st) => Math.round(v / st) * st;
   let k = Math.round(datan2(ux, uz) / (Math.PI / 8)); while (k > 8) k -= 16; while (k <= -8) k += 16;

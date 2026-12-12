@@ -298,6 +298,37 @@ gen12('sbendFastWide', { label: 'Grand S rapide →', kind: 'sbend', size: 4, ri
 gen12('sbendFastWideL', { label: 'Grand S rapide ←', kind: 'sbend', size: 4, rise: 0, mirror: -1, shift: 2 });
 PIECES.sbendFastWide.rollable = PIECES.sbendFastWideL.rollable = true;      // (comme les autres chicanes : wall-ride, voir plus haut)
 
+// ---- PROTOTYPE « élan » -------------------------------------------------------------------------------------------------------------------
+// Largeurs : les demi-largeurs écrites pour la route de 24 m (hw 6, 12, 28) suivent la route actuelle (ROAD_HALF).
+{ const F = ROAD_HALF / 12; for (const p of Object.values(PIECES)) if (p.hw) p.hw = p.hw.map((v) => v * F); }
+// Pentes de terrain : dalles roulables d'un bord à l'autre (pas de route, pas de bordure), qui se posent côte à côte sans couture pour bâtir
+// collines, plateaux et cuvettes. Forme (u : de gauche à droite, w : de l'arrière vers l'avant, 0..1) :
+//   pente   h = S·w            pied   h = (S/2)·w²  (plat → pente S)     sommet  h = S·(w − w²/2)  (pente S → plat)
+//   coin extérieur  h = S·min(u, w)  (angle saillant d'un plateau)       coin intérieur  h = S·max(u, w)  (angle rentrant)
+// S = inclinaison en niveaux par case (1 ou 2) ; la hauteur totale (rise) est S, ou S/2 pour le pied et le sommet.
+export const TERRAIN_IDS = [];
+for (const S of [1, 2]) {
+  for (const [pre, lab, form, rise] of [['tsl', 'Pente de terrain', 'ramp', S], ['tin', 'Pied de pente', 'in', S / 2], ['tout', 'Haut de pente', 'out', S / 2], ['tcx', 'Coin extérieur de pente', 'outer', S], ['tcv', 'Coin intérieur de pente', 'inner', S]]) {
+    const id = pre + S;
+    PIECES[id] = { label: `${lab} · ${S}`, kind: 'area', size: 1, rise, terrain: form, slopeS: S };
+    TERRAIN_IDS.push(id);
+  }
+}
+// Hauteur (en niveaux) et dérivées d'une pente de terrain au point (u, w).
+export function terrainH(p, u, w, out) {
+  u = u < 0 ? 0 : u > 1 ? 1 : u; w = w < 0 ? 0 : w > 1 ? 1 : w;
+  const S = p.slopeS;
+  switch (p.terrain) {
+    case 'ramp': out.H = S * w; out.Hu = 0; out.Hw = S; break;
+    case 'in': out.H = (S / 2) * w * w; out.Hu = 0; out.Hw = S * w; break;
+    case 'out': out.H = S * (w - (w * w) / 2); out.Hu = 0; out.Hw = S * (1 - w); break;
+    case 'outer': if (u < w) { out.H = S * u; out.Hu = S; out.Hw = 0; } else { out.H = S * w; out.Hu = 0; out.Hw = S; } break;
+    default: if (u > w) { out.H = S * u; out.Hu = S; out.Hw = 0; } else { out.H = S * w; out.Hu = 0; out.Hw = S; } break;
+  }
+  return out;
+}
+const TH = { H: 0, Hu: 0, Hw: 0 };
+
 // Anciens types de la 0.9.2 (routes « sur le côté ») : toujours lisibles, convertis à la lecture en pièce + orientation.
 //   rollL / rollR : transitions sol → mur droit / gauche ;  sideL / sideR : ligne droite sur un mur droit / gauche.
 export const LEGACY_TILE = {
@@ -347,6 +378,8 @@ export const PIECE_ORDER = [
   ...GIANT_IDS,
   // 0.12.0 : familles complètes (à la suite : ne jamais réordonner ; l'ordre est celui de FAMILY12_IDS)
   ...FAMILY12_IDS,
+  // PROTOTYPE « élan » : pentes de terrain
+  ...TERRAIN_IDS,
 ];
 
 // Revêtements. def/min/max : paramètre en % (intensité). inv : autorisé à l'envers.
@@ -750,6 +783,15 @@ export function sampleLocal(tile, lx, lz, out) {
     sbendSample(p, lx, lz, out);
   } else if (p.kind === 'junction') {
     junctionSample(p, lx, lz, out);
+  } else if (p.kind === 'area' && p.terrain) {
+    // PROTOTYPE : pente de terrain (voir terrainH) : la dalle entière porte la voiture, son altitude et sa normale suivent la forme.
+    const L = 2 * half, R = LEVEL_H;
+    terrainH(p, (lx + half) / L, (half - lz) / L, TH);
+    out.h = base + R * TH.H;
+    const dx = (R * TH.Hu) / L, dz = -(R * TH.Hw) / L, inv = 1 / Math.sqrt(1 + dx * dx + dz * dz);
+    out.nx = -dx * inv; out.ny = inv; out.nz = -dz * inv;
+    out.d = 0;
+    out.along = (half - lz) / L;
   } else if (p.kind === 'area' && p.shape) {
     // 0.9.69 : plaque triangulaire ou en quart de disque : seule sa forme porte la voiture.
     if (out.inFootprint) out.inFootprint = inPlate(p, lx, lz);

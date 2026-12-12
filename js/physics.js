@@ -858,7 +858,7 @@ export class CarPhysics {
       side = dacos(clamp((v.x * hx + v.z * hz) / hv, -1, 1));
       if (side > Math.PI / 2) side = Math.PI - side;   // en marche arrière, on compare à l'arrière
     }
-    const loss = clamp((mis - CAR.landOk) * 0.45, 0, 0.35) + clamp((side - 0.35) * 0.3, 0, 0.2);
+    const loss = clamp((mis - CAR.landOk) * 0.25, 0, 0.15) + clamp((side - 0.35) * 0.2, 0, 0.1);      // PROTOTYPE « élan » : la réception coûte moins (avant ×0,45 plafonné à 35 %, ×0,3 à 20 %) : l'élan se garde
     if (mis < 0.12 && side < 0.15 && this.airTime > 0.6) this.ev.landQ = 'perfect';
     else if (loss > 0.12) this.ev.landQ = 'bad';
     else this.ev.landQ = 'ok';

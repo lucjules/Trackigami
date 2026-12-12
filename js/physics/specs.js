@@ -72,7 +72,7 @@ export const CAR = {
   // de route plat) : 65 °/s à 39 km/h, 38 °/s à 78 km/h, 26 °/s à 140 km/h, 16 °/s à 225 km/h, soit airTip / (v + airTipV0) rad/s.
   airTip: 18.4,      // (rad·m/s)
   airTipV0: 5.5,     // (m/s)
-  landOk: 0.38,      // écart d'angle toléré à la réception (rad) sans perte de vitesse (une bosse de pente passe)
+  landOk: 0.5,      // PROTOTYPE « élan » (avant 0,38) : écart d'angle toléré à la réception (rad) sans perte de vitesse (une bosse de pente passe)
   // Mini-turbo (phase 2) : une glisse CONTRÔLÉE se charge ; la récompense dépend de sa durée (et un peu de son angle, plafonné). Avant : +6 / +16 km/h pour 100 km/h perdus.
   mtTime1: 0.45,     // charge (s) pour le niveau 1 (PHYS_VER 36 : 0,6 -> 0,45 ; les glisses se referment d'elles-mêmes en ≈ 1 s)
   mtTime2: 0.85,     // charge (s) pour le niveau 2 (PHYS_VER 36 : 1,4 -> 0,85 : la glisse se referme d'elle-même ; volant rendu tôt ≈ 0,7-0,8 s de charge, volant tenu à fond jusqu'au bout ≈ 0,9 s)

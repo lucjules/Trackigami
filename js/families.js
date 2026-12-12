@@ -154,6 +154,17 @@ export const FAMILIES = {
       sec1: { forme: 'sec', taille: '1' }, sec2: { forme: 'sec', taille: '2' }, sec3: { forme: 'sec', taille: '3' },
     },
   },
+  // PROTOTYPE « élan » : pentes de terrain (collines, plateaux, cuvettes), à poser côte à côte.
+  terrain: {
+    label: 'Pente de terrain',
+    hint: 'Grandes surfaces en pente, roulables partout et sans bordure : pose-les côte à côte pour bâtir une colline, un plateau ou une cuvette. Pied et haut de pente adoucissent le raccord avec le plat.',
+    icon: 'platform',
+    traits: [
+      { id: 'forme', label: 'Forme', values: [['ramp', 'Pente'], ['in', 'Pied (plat → pente)'], ['out', 'Haut (pente → plat)'], ['outer', 'Coin extérieur'], ['inner', 'Coin intérieur']] },
+      { id: 'incl', label: 'Inclinaison', values: [['1', '1 (douce)'], ['2', '2 (raide)']] },
+    ],
+    members: Object.fromEntries([1, 2].flatMap((S) => [['tsl', 'ramp'], ['tin', 'in'], ['tout', 'out'], ['tcx', 'outer'], ['tcv', 'inner']].map(([pre, f]) => [pre + S, { forme: f, incl: String(S) }]))),
+  },
   // 0.9.70 : largeur de la route. 0.12.0 : la largeur est une caractéristique de la ligne droite, de la courbe et du virage ; cette famille ne garde que les
   // raccords en biais entre largeurs (posés à l'envers, ils font l'inverse), et gagne celui qui manquait, de l'étroite à la large.
   largeur: {
@@ -201,7 +212,7 @@ export const FAMILIES = {
     members: { fork: { dir: 'R' }, forkL: { dir: 'L' } },
   },
 };
-export const FAMILY_ORDER = ['straight', 'turn', 'chicane', 'courbe', 'largeur', 'roll', 'loop', 'vertical', 'cork', 'tube', 'fork', 'plaque', 'carrefour'];
+export const FAMILY_ORDER = ['straight', 'turn', 'chicane', 'courbe', 'largeur', 'roll', 'loop', 'vertical', 'cork', 'tube', 'fork', 'plaque', 'terrain', 'carrefour'];
 
 // type concret -> { fam, traits }
 const BY_TYPE = new Map();

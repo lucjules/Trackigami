@@ -2,7 +2,7 @@
 // Le maillage complet (tronçons, objets mobiles, lampes) est assemblé par TrackView dans trackMesh.js.
 import * as THREE from './vendor/three.module.min.js';
 import { CELL, HALF, LEVEL_H, ROAD_HALF, RAIL_W, RAIL_H, SLAB_T } from './constants.js';
-import { PIECES, SURFACES, RING_R, RING_Y, arcParams, sbendPoint, plateShape, plateEdges, plateOutline, areaCentroid, roadHalf, junctionRects, baseY, tileCenter, tileParam, forkBranchX, forkSep, sampleLocal, cpKind, beltSpeed, isOriented, hasNoRails, profH, profOf } from './pieces.js';
+import { PIECES, SURFACES, RING_R, RING_Y, arcParams, sbendPoint, plateShape, plateEdges, plateOutline, areaCentroid, roadHalf, junctionRects, baseY, tileCenter, tileParam, forkBranchX, forkSep, sampleLocal, cpKind, beltSpeed, isOriented, hasNoRails, profH, profOf, terrainH } from './pieces.js';
 import { WATER_DROP, boatDrop } from './track/shared.js';
 import { ribbonOf, frameLocal } from './ribbons.js';
 import { renderOptions } from './renderOptions.js';
@@ -562,6 +562,7 @@ function surfaceDecals(glow, frames, tile, area = false) {
 
 function platform(gb, glow, tile, fx = null) {
   const P = PIECES[tile.t];
+  if (P.terrain) { terrainMesh(gb, glow, tile); return; }
   if (P.size > 1 || P.shape || tile.eb) { plate(gb, glow, tile, fx); return; }      // 0.9.69 : plaques (la plateforme 1×1 sans bordure garde sa géométrie d'avant)
   const y = baseY(tile);
   const y0 = y - SLAB_T;
@@ -584,6 +585,38 @@ function platform(gb, glow, tile, fx = null) {
   }
   if (fx && FX_KIND[s] !== undefined) fxLayer(fx, lineStrip(0, HALF, -HALF, y, y, 4), tile, FX_KIND[s], HALF - e);
   if (s) surfaceDecals(glow, lineStrip(0, HALF, -HALF, y, y, 4), tile, true);
+}
+
+// PROTOTYPE « élan » : pente de terrain (pieces.js : terrainH) : damier de 6 × 6 cases suivant la forme (coupé sur la diagonale u = w, le pli
+// des coins), tranches jusqu'au dessous de la dalle, et un liseré clair sur les bords pour lire le relief.
+const TT = { H: 0, Hu: 0, Hw: 0 };
+function terrainMesh(gb, glow, tile) {
+  const P = PIECES[tile.t], y = baseY(tile), y0 = y - SLAB_T;
+  const s = tile.s || '';
+  const sty = tile.col || tile.th ? styleFor(tile) : null;
+  const top = s ? SURFACE_STYLE[s].road : sty ? sty.road : [PALETTE.platA, PALETTE.platB];
+  const side = (sty && sty.pal && sty.pal.slab) || PALETTE.slab, under = (sty && sty.pal && sty.pal.under) || PALETTE.under;
+  const n = 6, L = CELL;
+  const X = (u) => -HALF + u * L, Z = (w) => HALF - w * L, Y = (u, w) => y + terrainH(P, u, w, TT).H * LEVEL_H;
+  const V = (u, w) => [X(u), Y(u, w), Z(w)];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const u0 = i / n, u1 = (i + 1) / n, w0 = j / n, w1 = (j + 1) / n;
+    const A = V(u0, w0), B = V(u1, w0), C = V(u1, w1), D = V(u0, w1), col = top[(i + j) % 2];
+    gb.tri(A, B, C, col); gb.tri(A, C, D, col);
+  }
+  // Tranches (les deux faces : la dalle se voit de partout) et dessous.
+  const edge = (pts) => {
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const [ua, wa] = pts[k], [ub, wb] = pts[k + 1];
+      const a0 = [X(ua), y0, Z(wa)], b0 = [X(ub), y0, Z(wb)], a1 = V(ua, wa), b1 = V(ub, wb);
+      gb.quad(a0, b0, b1, a1, side); gb.quad(a1, b1, b0, a0, side);
+      gb.quad([a1[0], a1[1] + 0.03, a1[2]], [b1[0], b1[1] + 0.03, b1[2]], [b1[0], b1[1] + 0.03, b1[2]], [a1[0], a1[1] + 0.03, a1[2]], PALETTE.platEdge);
+    }
+  };
+  const line = (f) => Array.from({ length: n + 1 }, (_, k) => f(k / n));
+  edge(line((t) => [t, 0])); edge(line((t) => [1, t])); edge(line((t) => [1 - t, 1])); edge(line((t) => [0, 1 - t]));
+  gb.quad([-HALF, y0, -HALF], [HALF, y0, -HALF], [HALF, y0, HALF], [-HALF, y0, HALF], under);
+  if (s) surfaceDecals(glow, lineStrip(0, HALF * 0.6, -HALF * 0.6, y + Y(0.5, 0.2) - y, y + Y(0.5, 0.8) - y, 4), tile, true);
 }
 
 // 0.9.69 : plaque de taille et de forme quelconques (carré, triangle, quart de disque : pieces.js plateShape), et ses bordures (option eb).

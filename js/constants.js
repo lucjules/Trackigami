@@ -2,10 +2,10 @@
 // Les circuits sont stockés en positions de grille et les pièces sont écrites en proportion de la case (voir pieces.js) :
 // un changement d'échelle (la 0.9.11 est passée de 24 à 32 m) agrandit donc tous les circuits sans les convertir. Il impose en revanche de
 // repasser sur chaque valeur « en mètres » écrite en dur ailleurs ; tools/test-scale.mjs en vérifie quelques-unes par homothétie.
-export const CELL = 32;            // taille d'une case de grille
+export const CELL = 24;            // taille d'une case de grille (PROTOTYPE « élan » : 32 -> 24 m, monde plus serré autour de la voiture)
 export const HALF = CELL / 2;
-export const LEVEL_H = 6.4;        // hauteur d'un niveau (pentes identiques à la v1.0)
-export const ROAD_W = 24;          // largeur roulable
+export const LEVEL_H = 4.8;        // hauteur d'un niveau (pentes identiques à la v1.0)
+export const ROAD_W = 16;          // largeur roulable (PROTOTYPE : 24 -> 16 m, ≈ 8 largeurs de voiture)
 export const ROAD_HALF = ROAD_W / 2;
 export const RAIL_W = 0.6;         // épaisseur des bordures
 export const RAIL_H = 1.1;         // hauteur des bordures
@@ -23,12 +23,12 @@ export const SURF_PHYS = {
   // PHYS_VER 36 (lois de conduite, docs/LOIS-PHYSIQUE.md) : poussée CONSTANTE et traînée LINÉAIRE. Sous les gaz : a = engineAccel − (engineAccel / maxSpeed)·v, donc v(t) = maxSpeed·(1 − e^(−t/τ)), τ = maxSpeed / engineAccel
   // (≈ 5 s) ; gaz levés, la traînée seule ralentit la voiture (au plafond : autant que la poussée). Les VITESSES restent celles de Trackigami
   // (plafond 290 km/h) : les circuits sont dessinés pour elles.
-  gravity: 19,         // gravité normale (m/s²) (0.9.45 : 16, trop flottante ; avant : 25) ; gardée : sauts et loopings des circuits sont calés dessus
-  engineAccel: 16,     // poussée (m/s²) : 0 -> 100 km/h en 2,1 s (PHYS_VER 35 : 14, en 1 − (v/vmax)^1,5)
-  boostAccel: 10,      // poussée supplémentaire d'un booster à 100 % (m/s²)
+  gravity: 15,         // PROTOTYPE : 19 -> 15, sauts plus longs ; gravité normale (m/s²) (0.9.45 : 16, trop flottante ; avant : 25) ; gardée : sauts et loopings des circuits sont calés dessus
+  engineAccel: 19,     // PROTOTYPE : 16 -> 19 ; poussée (m/s²) : 0 -> 100 km/h en 2,1 s (PHYS_VER 35 : 14, en 1 − (v/vmax)^1,5)
+  boostAccel: 12,      // poussée supplémentaire d'un booster à 100 % (m/s²)
   boostTime: 1.2,      // durée d'un booster (s)
-  maxSpeed: 290 / 3.6, // plafond du moteur (m/s) : 290 km/h
-  boostSpeed: 340 / 3.6,   // plafond sous turbo à 100 % (m/s) : 340 km/h
+  maxSpeed: 620 / 3.6, // PROTOTYPE : 290 -> 620 km/h, la vitesse se construit (traînée 0,11 /s au lieu de 0,2) ; plafond du moteur (m/s) : 290 km/h
+  boostSpeed: 720 / 3.6,   // plafond sous turbo à 100 % (m/s) : 340 km/h
 };
 
 // Nombre maximal de décorations par circuit.
